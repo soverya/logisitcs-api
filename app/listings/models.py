@@ -8,6 +8,7 @@ from sqlalchemy import (
     CheckConstraint,
     Date,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -67,6 +68,24 @@ class Listing(Base):
             "NOT (origin_country = destination_country "
             "AND lower(origin_city) = lower(destination_city))",
             name="route_endpoints_differ",
+        ),
+        # Search only ever returns OPEN listings, so the search indexes cover only those
+        # rows. Both end in `id` to match the (sort key, id) paging order.
+        # Route search: country filters, then the default order (earliest pickup first).
+        Index(
+            "ix_listings_open_route",
+            "origin_country",
+            "destination_country",
+            "pickup_from",
+            "id",
+            postgresql_where=text("status = 'OPEN'"),
+        ),
+        # Default search with no route filter.
+        Index(
+            "ix_listings_open_pickup",
+            "pickup_from",
+            "id",
+            postgresql_where=text("status = 'OPEN'"),
         ),
     )
 
