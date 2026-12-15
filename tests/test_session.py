@@ -33,4 +33,3 @@ async def test_each_request_gets_its_own_session_and_closes_it(
         assert app.state.engine.pool.checkedout() == 0  # connections returned to the pool
     finally:
         await app.state.engine.dispose()
-
