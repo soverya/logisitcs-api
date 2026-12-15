@@ -1,8 +1,16 @@
 from fastapi import APIRouter, status
 
 from app.accounts import service
-from app.accounts.schemas import CompanyOut, RegisterRequest, RegisterResponse, UserOut
+from app.accounts.schemas import (
+    CompanyOut,
+    LoginRequest,
+    RegisterRequest,
+    RegisterResponse,
+    TokenResponse,
+    UserOut,
+)
 from app.core.session import SessionDep
+from app.core.settings import SettingsDep
 
 router = APIRouter(prefix="/auth", tags=["accounts"])
 
@@ -13,3 +21,8 @@ async def register(data: RegisterRequest, session: SessionDep) -> RegisterRespon
     return RegisterResponse(
         company=CompanyOut.model_validate(company), user=UserOut.model_validate(user)
     )
+
+
+@router.post("/token")
+async def sign_in(data: LoginRequest, session: SessionDep, settings: SettingsDep) -> TokenResponse:
+    return await service.sign_in(session, settings, data)

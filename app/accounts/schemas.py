@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 from typing import Annotated
 
 from pydantic import (
@@ -49,3 +50,15 @@ class UserOut(BaseModel):
 class RegisterResponse(BaseModel):
     company: CompanyOut
     user: UserOut
+
+
+class LoginRequest(BaseModel):
+    email: Email
+    password: str = Field(max_length=MAX_PASSWORD_LENGTH)
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_at: datetime
+    expires_in: int  # seconds
