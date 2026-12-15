@@ -4,3 +4,4 @@ Alembic (migrations/env.py) and the test cleanup both rely on this.
 """
 
 from app.accounts import models as accounts_models  # noqa: F401
+from app.listings import models as listings_models  # noqa: F401
