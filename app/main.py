@@ -9,6 +9,7 @@ from app.core import health
 from app.core.errors import install_error_handlers
 from app.core.session import create_engine_and_sessions
 from app.core.settings import Settings, load_settings
+from app.listings.router import router as listings_router
 
 API_PREFIX = "/api/v1"
 
@@ -28,4 +29,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(accounts_router, prefix=API_PREFIX)
     app.include_router(me_router, prefix=API_PREFIX)
+    app.include_router(listings_router, prefix=API_PREFIX)
     return app

@@ -1,0 +1,105 @@
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Annotated, Literal
+
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    Field,
+    StringConstraints,
+    ValidationInfo,
+    field_validator,
+)
+
+from app.listings.models import Listing, ListingKind, ListingStatus, LoadType
+
+CountryCode = Annotated[
+    str,
+    # Upper-casing must happen before the pattern check, which pydantic applies first.
+    BeforeValidator(lambda v: v.strip().upper() if isinstance(v, str) else v),
+    StringConstraints(pattern=r"^[A-Z]{2}$"),
+]
+CityName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+# Upper bounds keep values inside the column types, so oversized input is a
+# validation error instead of a database error.
+MAX_WEIGHT_KG = 1_000_000
+MAX_PALLETS = 10_000
+MAX_PRICE_MINOR = 10**12
+
+
+class Location(BaseModel):
+    city: CityName
+    country: CountryCode
+
+
+class ListingFields(BaseModel):
+    """Fields shared by create and response. Edit schemas never include `status`."""
+
+    kind: ListingKind
+    load_type: LoadType
+    origin: Location
+    destination: Location
+    weight_kg: int = Field(gt=0, le=MAX_WEIGHT_KG)
+    volume_m3: Decimal | None = Field(default=None, gt=0, max_digits=8, decimal_places=2)
+    pallets: int | None = Field(default=None, gt=0, le=MAX_PALLETS)
+    loading_meters: Decimal | None = Field(default=None, gt=0, max_digits=5, decimal_places=2)
+    price_minor: int = Field(gt=0, le=MAX_PRICE_MINOR, description="Price in euro cents.")
+    currency: Literal["EUR"] = "EUR"
+    pickup_from: date
+    pickup_to: date
+
+    @field_validator("destination")
+    @classmethod
+    def _route_endpoints_differ(cls, destination: Location, info: ValidationInfo) -> Location:
+        origin = info.data.get("origin")
+        if (
+            origin is not None
+            and origin.country == destination.country
+            and origin.city.casefold() == destination.city.casefold()
+        ):
+            raise ValueError("Destination must differ from origin")
+        return destination
+
+    @field_validator("pickup_to")
+    @classmethod
+    def _window_is_ordered(cls, pickup_to: date, info: ValidationInfo) -> date:
+        pickup_from = info.data.get("pickup_from")
+        if pickup_from is not None and pickup_to < pickup_from:
+            raise ValueError("pickup_to must not be before pickup_from")
+        return pickup_to
+
+
+class ListingCreate(ListingFields):
+    pass
+
+
+class ListingOut(ListingFields):
+    id: uuid.UUID
+    company_id: uuid.UUID
+    status: ListingStatus
+    created_at: datetime
+
+    @classmethod
+    def from_model(cls, listing: Listing) -> "ListingOut":
+        return cls(
+            id=listing.id,
+            company_id=listing.company_id,
+            status=ListingStatus(listing.status),
+            created_at=listing.created_at,
+            kind=ListingKind(listing.kind),
+            load_type=LoadType(listing.load_type),
+            origin=Location(city=listing.origin_city, country=listing.origin_country),
+            destination=Location(
+                city=listing.destination_city, country=listing.destination_country
+            ),
+            weight_kg=listing.weight_kg,
+            volume_m3=listing.volume_m3,
+            pallets=listing.pallets,
+            loading_meters=listing.loading_meters,
+            price_minor=listing.price_minor,
+            currency=listing.currency,
+            pickup_from=listing.pickup_from,
+            pickup_to=listing.pickup_to,
+        )

@@ -6,6 +6,7 @@ import pytest
 import pytest_asyncio
 from alembic import command
 from alembic.config import Config
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import make_url, text
 from sqlalchemy.engine import Connection
@@ -97,11 +98,34 @@ async def db_session(
 
 
 @pytest_asyncio.fixture
-async def client(
+async def app(
     settings: Settings, session_factory: async_sessionmaker[AsyncSession]
-) -> AsyncIterator[AsyncClient]:
-    """HTTP client for the real app on the test database (tables emptied after each test)."""
+) -> AsyncIterator[FastAPI]:
+    """The real app on the test database (tables emptied after each test)."""
     app = create_app(settings)
+    yield app
+    await app.state.engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    """HTTP client for the real app."""
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
-    await app.state.engine.dispose()
+
+
+@pytest.fixture
+def make_account(client: AsyncClient):
+    """Register a company and return Authorization headers for its only user."""
+
+    async def _make(name: str = "Acme", email: str = "dispatch@acme.example") -> dict[str, str]:
+        password = "correct horse battery"
+        registered = await client.post(
+            "/api/v1/auth/register",
+            json={"company_name": name, "country": "PL", "email": email, "password": password},
+        )
+        assert registered.status_code == 201, registered.text
+        token = await client.post("/api/v1/auth/token", json={"email": email, "password": password})
+        return {"Authorization": f"Bearer {token.json()['access_token']}"}
+
+    return _make
