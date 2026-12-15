@@ -24,7 +24,7 @@
 - [x] 3.1 Migration and models for `listing` (UUID key, kind, load type, route, size fields, `price_minor`, `currency` constrained to `EUR`, `pickup_from` and `pickup_to` dates, status); verify migration and DB check constraints reject non-positive weight and price, a currency other than `EUR`, and `pickup_to` before `pickup_from`
 - [x] 3.2 Create-listing endpoint with validation rules from the spec; verify tests for CARGO, CAPACITY, bad size, unsupported currency, same origin and destination, inverted window, and a window ending before today (using the injected clock)
 - [x] 3.3 Status transition function in `listings/service.py` with the allowed moves; verify a table-driven test covers every allowed and several illegal transitions
-- [ ] 3.4 Read, edit and cancel endpoints with company ownership and visibility rules, with edit schemas that exclude `status`; verify tests for 404 on other companies' non-open listings, edit only while `OPEN`, cancel, and that a request cannot set `status`
+- [x] 3.4 Read, edit and cancel endpoints with company ownership and visibility rules, with edit schemas that exclude `status`; verify tests for 404 on other companies' non-open listings, edit only while `OPEN`, cancel, and that a request cannot set `status`
 
 ## 4. Listing search
 
@@ -36,7 +36,7 @@
 ## 5. Bookings
 
 - [ ] 5.1 Migration and model for `booking` (status `ACTIVE`, `CANCELLED`, `COMPLETED`) with a partial unique index allowing one `ACTIVE` booking per listing; verify the DB rejects a second active booking
-- [ ] 5.2 Book endpoint using the conditional update inside one async transaction; verify tests for success, own listing, non-open listing, listing past its pickup window, and price copied to the booking
+- [ ] 5.2 Book endpoint using the conditional update inside one async transaction; verify tests for success, own listing, non-open listing, listing past its pickup window, and price copied to the booking; also let the booking company read a non-open listing (read-listing is owner-only until the `booking` table exists, see the TODO in `listings/service.py:get_listing`) and add a test for it
 - [ ] 5.3 Concurrency test issuing parallel booking requests for one listing with `asyncio.gather`, each with its own session; verify exactly one succeeds, the others get conflict, and one active booking exists
 - [ ] 5.4 Cancel-booking endpoint for both parties returning the listing to `OPEN`; verify tests for booker, owner and third party (404)
 - [ ] 5.5 Complete endpoint for the owner only; verify tests for owner success and booker forbidden

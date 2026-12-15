@@ -1,10 +1,12 @@
+import uuid
+
 from fastapi import APIRouter, status
 
 from app.accounts.dependencies import CurrentIdentityDep
 from app.core.clock import TodayDep
 from app.core.session import SessionDep
 from app.listings import service
-from app.listings.schemas import ListingCreate, ListingOut
+from app.listings.schemas import ListingCreate, ListingOut, ListingUpdate
 
 router = APIRouter(prefix="/listings", tags=["listings"])
 
@@ -15,5 +17,39 @@ async def create_listing(
 ) -> ListingOut:
     listing = await service.create_listing(
         session, company_id=identity.company.id, data=data, today=today
+    )
+    return ListingOut.from_model(listing)
+
+
+@router.get("/{listing_id}")
+async def read_listing(
+    listing_id: uuid.UUID, identity: CurrentIdentityDep, session: SessionDep
+) -> ListingOut:
+    listing = await service.get_listing(
+        session, listing_id=listing_id, company_id=identity.company.id
+    )
+    return ListingOut.from_model(listing)
+
+
+@router.patch("/{listing_id}")
+async def edit_listing(
+    listing_id: uuid.UUID,
+    data: ListingUpdate,
+    identity: CurrentIdentityDep,
+    session: SessionDep,
+    today: TodayDep,
+) -> ListingOut:
+    listing = await service.update_listing(
+        session, listing_id=listing_id, company_id=identity.company.id, data=data, today=today
+    )
+    return ListingOut.from_model(listing)
+
+
+@router.post("/{listing_id}/cancel")
+async def cancel_listing(
+    listing_id: uuid.UUID, identity: CurrentIdentityDep, session: SessionDep
+) -> ListingOut:
+    listing = await service.cancel_listing(
+        session, listing_id=listing_id, company_id=identity.company.id
     )
     return ListingOut.from_model(listing)

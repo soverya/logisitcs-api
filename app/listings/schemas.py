@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from pydantic import (
     BaseModel,
     BeforeValidator,
+    ConfigDict,
     Field,
     StringConstraints,
     ValidationInfo,
@@ -73,6 +74,28 @@ class ListingFields(BaseModel):
 
 class ListingCreate(ListingFields):
     pass
+
+
+class ListingUpdate(BaseModel):
+    """Partial edit. Fields that are present replace the stored value, including an explicit
+    null on an optional field. There is no `status` field and unknown fields are rejected, so
+    a request cannot change the status. Value rules are checked against the resulting listing
+    with `ListingFields`, so they stay in one place."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: ListingKind | None = None
+    load_type: LoadType | None = None
+    origin: Location | None = None
+    destination: Location | None = None
+    weight_kg: int | None = None
+    volume_m3: Decimal | None = None
+    pallets: int | None = None
+    loading_meters: Decimal | None = None
+    price_minor: int | None = None
+    currency: str | None = None
+    pickup_from: date | None = None
+    pickup_to: date | None = None
 
 
 class ListingOut(ListingFields):
