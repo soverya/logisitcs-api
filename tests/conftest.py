@@ -6,6 +6,7 @@ import pytest
 import pytest_asyncio
 from alembic import command
 from alembic.config import Config
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import make_url, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import (
@@ -18,6 +19,7 @@ from sqlalchemy.ext.asyncio import (
 import app.models  # noqa: F401  (registers every table on Base.metadata)
 from app.core.db import Base
 from app.core.settings import Settings
+from app.main import create_app
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TEST_URL = "postgresql+asyncpg://logistics:logistics@localhost:5432/logistics_test"
@@ -92,3 +94,14 @@ async def db_session(
 ) -> AsyncIterator[AsyncSession]:
     async with session_factory() as session:
         yield session
+
+
+@pytest_asyncio.fixture
+async def client(
+    settings: Settings, session_factory: async_sessionmaker[AsyncSession]
+) -> AsyncIterator[AsyncClient]:
+    """HTTP client for the real app on the test database (tables emptied after each test)."""
+    app = create_app(settings)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        yield client
+    await app.state.engine.dispose()

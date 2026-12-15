@@ -3,10 +3,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.accounts.router import router as accounts_router
 from app.core import health
 from app.core.errors import install_error_handlers
 from app.core.session import create_engine_and_sessions
 from app.core.settings import Settings, load_settings
+
+API_PREFIX = "/api/v1"
 
 
 @asynccontextmanager
@@ -22,4 +25,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine, app.state.session_factory = create_engine_and_sessions(settings.database_url)
     install_error_handlers(app)
     app.include_router(health.router)
+    app.include_router(accounts_router, prefix=API_PREFIX)
     return app
