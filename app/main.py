@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.core import health
+from app.core.errors import install_error_handlers
 from app.core.session import create_engine_and_sessions
 from app.core.settings import Settings, load_settings
 
@@ -19,5 +20,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Logistics API", lifespan=lifespan)
     app.state.settings = settings
     app.state.engine, app.state.session_factory = create_engine_and_sessions(settings.database_url)
+    install_error_handlers(app)
     app.include_router(health.router)
     return app
