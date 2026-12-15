@@ -1,12 +1,16 @@
 import pytest
+from alembic.script import ScriptDirectory
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from tests.conftest import run_alembic
+from tests.conftest import alembic_config, run_alembic
 
 
 async def test_async_query_runs(engine: AsyncEngine, db_session: AsyncSession) -> None:
     assert await db_session.scalar(text("SELECT 1")) == 1
+
+
+HEAD = ScriptDirectory.from_config(alembic_config()).get_current_head()
 
 
 async def _versions(engine: AsyncEngine) -> list[str]:
@@ -16,7 +20,7 @@ async def _versions(engine: AsyncEngine) -> list[str]:
 
 
 async def test_migration_applies_and_rolls_back(engine: AsyncEngine) -> None:
-    assert await _versions(engine) == ["0001"]
+    assert await _versions(engine) == [HEAD]
 
     try:
         async with engine.begin() as conn:
@@ -26,7 +30,7 @@ async def test_migration_applies_and_rolls_back(engine: AsyncEngine) -> None:
         async with engine.begin() as conn:
             await conn.run_sync(run_alembic, "upgrade", "head")
 
-    assert await _versions(engine) == ["0001"]
+    assert await _versions(engine) == [HEAD]
 
 
 @pytest.mark.parametrize("action", ["upgrade", "downgrade"])

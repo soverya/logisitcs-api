@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+import app.models  # noqa: F401  (registers every table on Base.metadata)
 from app.core.db import Base
 from app.core.settings import Settings
 

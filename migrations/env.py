@@ -6,11 +6,9 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+import app.models  # noqa: F401  (registers every table on Base.metadata)
 from app.core.db import Base
 from app.core.settings import load_settings
-
-# Each capability's models module must be imported here so its tables are
-# registered on Base.metadata before autogenerate or migrations run.
 
 config = context.config
 
