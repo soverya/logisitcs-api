@@ -3,12 +3,18 @@ from datetime import date
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, NotFound, ValidationFailed
 from app.listings.models import Listing, ListingStatus
-from app.listings.schemas import ListingCreate, ListingFields, ListingOut, ListingUpdate
+from app.listings.schemas import (
+    ListingCreate,
+    ListingFields,
+    ListingOut,
+    ListingSearchParams,
+    ListingUpdate,
+)
 
 # The listing lifecycle from the listings spec. Anything not listed is illegal.
 _ALLOWED_TRANSITIONS: dict[ListingStatus, frozenset[ListingStatus]] = {
@@ -174,12 +180,38 @@ async def cancel_listing(
 _SEARCH_LIMIT = 20
 
 
-async def search_listings(session: AsyncSession, *, today: date) -> list[Listing]:
-    """Listings a company could book now: OPEN, and not past the last pickup day (UTC)."""
-    query = (
-        select(Listing)
-        .where(Listing.status == ListingStatus.OPEN.value, Listing.pickup_to >= today)
-        .order_by(Listing.pickup_from, Listing.id)
-        .limit(_SEARCH_LIMIT)
+async def search_listings(
+    session: AsyncSession, *, today: date, params: ListingSearchParams
+) -> list[Listing]:
+    """Listings a company could book now: OPEN, and not past the last pickup day (UTC),
+    narrowed by the filters in `params`."""
+    query = select(Listing).where(
+        Listing.status == ListingStatus.OPEN.value, Listing.pickup_to >= today
     )
+    # Country codes are stored upper-case and normalised by the schema; cities compare
+    # case-insensitively.
+    if params.origin_country is not None:
+        query = query.where(Listing.origin_country == params.origin_country)
+    if params.destination_country is not None:
+        query = query.where(Listing.destination_country == params.destination_country)
+    if params.origin_city is not None:
+        query = query.where(func.lower(Listing.origin_city) == params.origin_city.lower())
+    if params.destination_city is not None:
+        query = query.where(func.lower(Listing.destination_city) == params.destination_city.lower())
+    if params.kind is not None:
+        query = query.where(Listing.kind == params.kind.value)
+    if params.load_type is not None:
+        query = query.where(Listing.load_type == params.load_type.value)
+    if params.max_price_minor is not None:
+        query = query.where(Listing.price_minor <= params.max_price_minor)
+    if params.min_weight_kg is not None:
+        query = query.where(Listing.weight_kg >= params.min_weight_kg)
+    if params.max_weight_kg is not None:
+        query = query.where(Listing.weight_kg <= params.max_weight_kg)
+    # Two inclusive date ranges overlap when each starts on or before the other ends.
+    if params.date_to is not None:
+        query = query.where(Listing.pickup_from <= params.date_to)
+    if params.date_from is not None:
+        query = query.where(Listing.pickup_to >= params.date_from)
+    query = query.order_by(Listing.pickup_from, Listing.id).limit(_SEARCH_LIMIT)
     return list((await session.scalars(query)).all())

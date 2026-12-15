@@ -128,5 +128,41 @@ class ListingOut(ListingFields):
         )
 
 
+class ListingSearchParams(BaseModel):
+    """Search filters, read from the query string. Unknown parameters are rejected so a
+    misspelt filter is an error instead of silently returning unfiltered results."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    origin_country: CountryCode | None = None
+    origin_city: CityName | None = None
+    destination_country: CountryCode | None = None
+    destination_city: CityName | None = None
+    kind: ListingKind | None = None
+    load_type: LoadType | None = None
+    max_price_minor: int | None = Field(default=None, gt=0, le=MAX_PRICE_MINOR)
+    min_weight_kg: int | None = Field(default=None, gt=0, le=MAX_WEIGHT_KG)
+    max_weight_kg: int | None = Field(default=None, gt=0, le=MAX_WEIGHT_KG)
+    # Keep listings whose pickup window overlaps [date_from, date_to], inclusive.
+    date_from: date | None = None
+    date_to: date | None = None
+
+    @field_validator("max_weight_kg")
+    @classmethod
+    def _weight_range_is_ordered(cls, high: int | None, info: ValidationInfo) -> int | None:
+        low = info.data.get("min_weight_kg")
+        if high is not None and low is not None and high < low:
+            raise ValueError("max_weight_kg must not be below min_weight_kg")
+        return high
+
+    @field_validator("date_to")
+    @classmethod
+    def _date_range_is_ordered(cls, date_to: date | None, info: ValidationInfo) -> date | None:
+        date_from = info.data.get("date_from")
+        if date_to is not None and date_from is not None and date_to < date_from:
+            raise ValueError("date_to must not be before date_from")
+        return date_to
+
+
 class ListingPage(BaseModel):
     items: list[ListingOut]

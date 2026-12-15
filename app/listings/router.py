@@ -1,12 +1,19 @@
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 
 from app.accounts.dependencies import CurrentIdentityDep
 from app.core.clock import TodayDep
 from app.core.session import SessionDep
 from app.listings import service
-from app.listings.schemas import ListingCreate, ListingOut, ListingPage, ListingUpdate
+from app.listings.schemas import (
+    ListingCreate,
+    ListingOut,
+    ListingPage,
+    ListingSearchParams,
+    ListingUpdate,
+)
 
 router = APIRouter(prefix="/listings", tags=["listings"])
 
@@ -23,9 +30,12 @@ async def create_listing(
 
 @router.get("")
 async def search_listings(
-    identity: CurrentIdentityDep, session: SessionDep, today: TodayDep
+    params: Annotated[ListingSearchParams, Query()],
+    identity: CurrentIdentityDep,
+    session: SessionDep,
+    today: TodayDep,
 ) -> ListingPage:
-    listings = await service.search_listings(session, today=today)
+    listings = await service.search_listings(session, today=today, params=params)
     return ListingPage(items=[ListingOut.from_model(listing) for listing in listings])
 
 
