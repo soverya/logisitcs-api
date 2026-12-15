@@ -7,7 +7,7 @@ Identifies who is acting on the marketplace. Every listing and booking belongs t
 ## ADDED Requirements
 
 ### Requirement: Company registration
-The system SHALL let a visitor register a company together with its first user, supplying company name, country, user email and password.
+The system SHALL let a visitor register a company together with its only user, supplying company name, country, user email and password. In this version a company has exactly one user.
 
 #### Scenario: Successful registration
 - **WHEN** a visitor submits a valid company name, country code, email and password

@@ -11,7 +11,7 @@ The system SHALL let a user book an `OPEN` listing owned by a different company,
 
 #### Scenario: Successful booking
 - **WHEN** a user from company B books an `OPEN` listing owned by company A
-- **THEN** a booking is created for company B, the listing status becomes `BOOKED`, and the booking records the price and currency
+- **THEN** a booking with status `ACTIVE` is created for company B, the listing status becomes `BOOKED`, and the booking records the price and currency
 
 #### Scenario: Own listing
 - **WHEN** a user books a listing owned by their own company
@@ -20,6 +20,10 @@ The system SHALL let a user book an `OPEN` listing owned by a different company,
 #### Scenario: Listing not open
 - **WHEN** a user books a listing whose status is not `OPEN`
 - **THEN** the system rejects the request with a conflict error
+
+#### Scenario: Listing past its pickup window
+- **WHEN** a user books an `OPEN` listing whose last pickup date is before today (UTC)
+- **THEN** the system rejects the request with a conflict error and the listing stays `OPEN`
 
 ### Requirement: Exactly one winner
 The system SHALL ensure a listing has at most one active booking even when several companies book it at the same moment.

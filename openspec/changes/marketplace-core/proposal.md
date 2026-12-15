@@ -7,12 +7,12 @@ Small freight companies fill trucks and place loads through phone calls and chat
 ## What Changes
 
 - Companies register and their users authenticate.
-- A company posts a **listing** of one of two kinds: `CARGO` (needs transport) or `CAPACITY` (spare truck space). A listing has a route, load type (LTL or FTL), size, fixed price, and pickup window.
-- Any signed-in user can search and filter open listings by route, kind, load type, size and date.
+- A company posts a **listing** of one of two kinds: `CARGO` (needs transport) or `CAPACITY` (spare truck space). A listing has a route, load type (LTL or FTL), size, fixed price in EUR, and a pickup window of two calendar dates.
+- Any signed-in user can search and filter open listings by route, kind, load type, weight range, price and date.
 - A company other than the poster **books** an open listing at its listed price. Concurrent bookings of the same listing resolve to exactly one winner.
 - Listing owners and bookers can cancel; the listing owner marks a booked listing completed.
 
-**Out of scope for this change:** offers and negotiation, partial booking of a capacity listing, payments, documents (bills of lading), ratings, notifications, user roles inside a company, map and geocoding, and CI/CD and AWS deployment (separate changes).
+**Out of scope for this change:** offers and negotiation, partial booking of a capacity listing, payments, other currencies than EUR, documents (bills of lading), ratings, notifications, more than one user per company or user roles inside a company, email verification, password reset, sign-in rate limiting, map and geocoding, and CI/CD and AWS deployment (separate changes).
 
 ## Capabilities
 

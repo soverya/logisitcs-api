@@ -7,15 +7,19 @@ Lets users find relevant open listings quickly by route, kind, load type, size a
 ## ADDED Requirements
 
 ### Requirement: Search returns only bookable listings
-The system SHALL return only listings that are `OPEN` and whose pickup window has not ended.
+The system SHALL return only listings that are `OPEN` and whose last pickup date is today (UTC) or later.
 
 #### Scenario: Excludes non-open listings
 - **WHEN** a user searches with no filters
 - **THEN** listings that are `BOOKED`, `COMPLETED` or `CANCELLED` are not returned
 
 #### Scenario: Excludes expired listings
-- **WHEN** a listing is `OPEN` but its pickup window ended yesterday
+- **WHEN** a listing is `OPEN` but its last pickup date was yesterday (UTC)
 - **THEN** it is not returned
+
+#### Scenario: Last pickup day still included
+- **WHEN** a listing is `OPEN` and its last pickup date is today (UTC)
+- **THEN** it is returned
 
 ### Requirement: Route filters
 The system SHALL filter by origin and destination country, and by origin and destination city, case-insensitively.
@@ -25,11 +29,19 @@ The system SHALL filter by origin and destination country, and by origin and des
 - **THEN** only listings from Warsaw to Latvia are returned
 
 ### Requirement: Attribute filters
-The system SHALL filter by kind, load type, maximum price, minimum weight capacity, and a date range overlapping the pickup window.
+The system SHALL filter by kind, load type, maximum price in euro cents, minimum and maximum weight in kg, and a date range overlapping the pickup window (inclusive dates).
 
 #### Scenario: Kind and load type
 - **WHEN** a user filters kind `CAPACITY` and load type `LTL`
 - **THEN** only listings matching both are returned
+
+#### Scenario: Weight range
+- **WHEN** a user filters minimum weight 500 and maximum weight 1500
+- **THEN** only listings whose weight is between 500 and 1500 kg inclusive are returned, whether they are `CARGO` or `CAPACITY`
+
+#### Scenario: Maximum price
+- **WHEN** a user filters maximum price 100000
+- **THEN** only listings priced at or below 100000 euro cents are returned
 
 #### Scenario: Date overlap
 - **WHEN** a user filters pickup between 10 and 12 June
@@ -44,12 +56,12 @@ The system SHALL sort results by pickup start (default), price, or creation time
 
 #### Scenario: Default order and page size
 - **WHEN** a user searches without sort or page parameters
-- **THEN** results are ordered by earliest pickup start and limited to a default page size with a way to fetch the next page
+- **THEN** results are ordered by earliest first pickup date and limited to 20 results, with a way to fetch the next page
 
 #### Scenario: Stable pages
 - **WHEN** two listings share the same sort value
 - **THEN** their relative order is the same on every request, so no listing appears on two pages or is skipped between them
 
 #### Scenario: Page size cap
-- **WHEN** a user requests a page size above the maximum
+- **WHEN** a user requests a page size above the maximum of 100
 - **THEN** the system rejects the request with a validation error

@@ -10,7 +10,7 @@ Lets companies publish freight to the marketplace: either cargo that needs trans
 The system SHALL let an authenticated user create a listing for their company with kind, route, load type, size, price and pickup window.
 
 #### Scenario: Valid CARGO listing
-- **WHEN** a user submits kind `CARGO`, origin and destination (city and ISO country code), load type `LTL`, weight in kg, a price and a pickup window
+- **WHEN** a user submits kind `CARGO`, origin and destination (city and ISO country code), load type `LTL`, weight in kg, a price in EUR and a pickup window given as first and last pickup dates
 - **THEN** the system creates the listing with status `OPEN`, owned by the user's company
 
 #### Scenario: Valid CAPACITY listing
@@ -22,11 +22,11 @@ The system SHALL let an authenticated user create a listing for their company wi
 - **THEN** the system rejects the request with a validation error
 
 #### Scenario: Invalid route or window
-- **WHEN** origin equals destination, or the pickup window ends before it starts, or ends in the past
+- **WHEN** origin equals destination, or the last pickup date is before the first, or the last pickup date is before today (UTC)
 - **THEN** the system rejects the request with a validation error
 
 ### Requirement: Fixed price representation
-The system SHALL store and return the price as an integer amount in minor currency units together with an ISO 4217 currency code.
+The system SHALL store and return the price as an integer amount in euro cents together with the currency code `EUR`, the only currency accepted in this version.
 
 #### Scenario: Price round-trip
 - **WHEN** a listing is created with price 125000 and currency `EUR`
@@ -34,6 +34,10 @@ The system SHALL store and return the price as an integer amount in minor curren
 
 #### Scenario: Non-positive price
 - **WHEN** the price is zero or negative
+- **THEN** the system rejects the request with a validation error
+
+#### Scenario: Unsupported currency
+- **WHEN** a listing is created with a currency other than `EUR`
 - **THEN** the system rejects the request with a validation error
 
 ### Requirement: Read listing
