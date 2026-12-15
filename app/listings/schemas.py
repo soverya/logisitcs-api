@@ -126,3 +126,7 @@ class ListingOut(ListingFields):
             pickup_from=listing.pickup_from,
             pickup_to=listing.pickup_to,
         )
+
+
+class ListingPage(BaseModel):
+    items: list[ListingOut]

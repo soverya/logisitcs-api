@@ -28,7 +28,7 @@
 
 ## 4. Listing search
 
-- [ ] 4.1 Search endpoint with open and not-expired filtering; verify tests that booked, cancelled and expired listings are excluded, with expiry checked at the boundary day using the injected clock
+- [x] 4.1 Search endpoint with open and not-expired filtering; verify tests that booked, cancelled and expired listings are excluded, with expiry checked at the boundary day using the injected clock
 - [ ] 4.2 Route filters (country, city, case-insensitive) and attribute filters (kind, load type, max price, minimum and maximum weight, date overlap); verify one test per filter and for invalid values
 - [ ] 4.3 Sorting and cursor pagination with `(sort key, id)` ordering, default page size 20 and maximum 100; verify a test with duplicate sort values shows no skipped or repeated rows across pages, and the page-size cap is enforced
 - [ ] 4.4 Add indexes for the common search path and verify with `EXPLAIN` that the default route search uses an index on seeded data

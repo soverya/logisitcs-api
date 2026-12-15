@@ -168,3 +168,18 @@ async def cancel_listing(
     await session.commit()
     await session.refresh(listing)
     return listing
+
+
+# Fixed until cursor pagination (task 4.3) makes the page size a request parameter.
+_SEARCH_LIMIT = 20
+
+
+async def search_listings(session: AsyncSession, *, today: date) -> list[Listing]:
+    """Listings a company could book now: OPEN, and not past the last pickup day (UTC)."""
+    query = (
+        select(Listing)
+        .where(Listing.status == ListingStatus.OPEN.value, Listing.pickup_to >= today)
+        .order_by(Listing.pickup_from, Listing.id)
+        .limit(_SEARCH_LIMIT)
+    )
+    return list((await session.scalars(query)).all())

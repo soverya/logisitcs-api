@@ -6,7 +6,7 @@ from app.accounts.dependencies import CurrentIdentityDep
 from app.core.clock import TodayDep
 from app.core.session import SessionDep
 from app.listings import service
-from app.listings.schemas import ListingCreate, ListingOut, ListingUpdate
+from app.listings.schemas import ListingCreate, ListingOut, ListingPage, ListingUpdate
 
 router = APIRouter(prefix="/listings", tags=["listings"])
 
@@ -19,6 +19,14 @@ async def create_listing(
         session, company_id=identity.company.id, data=data, today=today
     )
     return ListingOut.from_model(listing)
+
+
+@router.get("")
+async def search_listings(
+    identity: CurrentIdentityDep, session: SessionDep, today: TodayDep
+) -> ListingPage:
+    listings = await service.search_listings(session, today=today)
+    return ListingPage(items=[ListingOut.from_model(listing) for listing in listings])
 
 
 @router.get("/{listing_id}")
