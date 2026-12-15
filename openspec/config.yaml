@@ -1,0 +1,17 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Portfolio project: a B2B freight marketplace API. Companies post listings
+  (kind CARGO = needs transport, kind CAPACITY = spare truck space) for a route
+  such as Warsaw -> Riga, with load type LTL or FTL, size, and a fixed price.
+  Another company books an open listing at the listed price.
+  Stack: Python, FastAPI, PostgreSQL, Docker. Production on AWS. CI on pull
+  requests, CD on merge to main (GitHub Actions). Every change ships as one PR.
+  v1 is fixed price only. Offers, negotiation, payments and documents are out of scope.
+
+rules:
+  proposal:
+    - State what is out of scope.
+  tasks:
+    - Each task is small enough for one commit and names its verification (test or command).
