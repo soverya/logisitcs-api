@@ -17,6 +17,10 @@ services:
 
   api:
     build: .
+    environment:
+      DATABASE_URL: postgresql+asyncpg://logistics:logistics@db:5432/logistics
+      # Local development default only; production gets a real secret.
+      JWT_SECRET: ${JWT_SECRET:-local-dev-secret-local-dev-secret-0000}
     ports:
       - "8000:8000"
     depends_on:
