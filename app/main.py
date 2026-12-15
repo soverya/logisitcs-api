@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.accounts.router import me_router
 from app.accounts.router import router as accounts_router
 from app.core import health
 from app.core.errors import install_error_handlers
@@ -26,4 +27,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_error_handlers(app)
     app.include_router(health.router)
     app.include_router(accounts_router, prefix=API_PREFIX)
+    app.include_router(me_router, prefix=API_PREFIX)
     return app

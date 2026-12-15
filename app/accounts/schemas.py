@@ -52,6 +52,11 @@ class RegisterResponse(BaseModel):
     user: UserOut
 
 
+class MeResponse(BaseModel):
+    company: CompanyOut
+    user: UserOut
+
+
 class LoginRequest(BaseModel):
     email: Email
     password: str = Field(max_length=MAX_PASSWORD_LENGTH)

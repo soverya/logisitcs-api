@@ -17,7 +17,7 @@
 - [x] 2.1 Migration and models for `company` and `user` with UUID primary keys, one user per company, unique email; verify the migration applies and a duplicate email is rejected by the database
 - [x] 2.2 Registration endpoint with validation, with password hashing run in a worker thread; verify tests for success, duplicate email, weak password, and that the hash function is not called directly on the event loop
 - [x] 2.3 Sign-in endpoint issuing a token with expiry; verify tests for valid, wrong password and unknown email return the same error
-- [ ] 2.4 Authentication dependency and `GET /me`; verify tests for missing, invalid and expired token, and that `/health`, register and sign-in stay public
+- [x] 2.4 Authentication dependency and `GET /me`; verify tests for missing, invalid and expired token, and that `/health`, register and sign-in stay public
 
 ## 3. Listings
 
