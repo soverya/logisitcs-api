@@ -1,3 +1,4 @@
+import enum
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
@@ -128,6 +129,23 @@ class ListingOut(ListingFields):
         )
 
 
+class SortField(enum.StrEnum):
+    """Values are Listing attribute names."""
+
+    PICKUP_FROM = "pickup_from"
+    PRICE_MINOR = "price_minor"
+    CREATED_AT = "created_at"
+
+
+class SortDirection(enum.StrEnum):
+    ASC = "asc"
+    DESC = "desc"
+
+
+DEFAULT_PAGE_SIZE = 20
+MAX_PAGE_SIZE = 100
+
+
 class ListingSearchParams(BaseModel):
     """Search filters, read from the query string. Unknown parameters are rejected so a
     misspelt filter is an error instead of silently returning unfiltered results."""
@@ -146,6 +164,10 @@ class ListingSearchParams(BaseModel):
     # Keep listings whose pickup window overlaps [date_from, date_to], inclusive.
     date_from: date | None = None
     date_to: date | None = None
+    sort: SortField = SortField.PICKUP_FROM
+    direction: SortDirection = SortDirection.ASC
+    limit: int = Field(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
+    cursor: str | None = Field(default=None, max_length=512)
 
     @field_validator("max_weight_kg")
     @classmethod
@@ -166,3 +188,7 @@ class ListingSearchParams(BaseModel):
 
 class ListingPage(BaseModel):
     items: list[ListingOut]
+    next_cursor: str | None = Field(
+        description="Pass as `cursor` (with the same sort and filters) for the next page. "
+        "Null on the last page."
+    )

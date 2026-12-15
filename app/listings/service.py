@@ -3,10 +3,11 @@ from datetime import date
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import func, literal, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, NotFound, ValidationFailed
+from app.listings.cursor import Cursor, InvalidCursor, decode_cursor, encode_cursor
 from app.listings.models import Listing, ListingStatus
 from app.listings.schemas import (
     ListingCreate,
@@ -14,6 +15,7 @@ from app.listings.schemas import (
     ListingOut,
     ListingSearchParams,
     ListingUpdate,
+    SortDirection,
 )
 
 # The listing lifecycle from the listings spec. Anything not listed is illegal.
@@ -176,15 +178,29 @@ async def cancel_listing(
     return listing
 
 
-# Fixed until cursor pagination (task 4.3) makes the page size a request parameter.
-_SEARCH_LIMIT = 20
+def _invalid_cursor() -> ValidationFailed:
+    return ValidationFailed(
+        "Request validation failed.",
+        details=[
+            {
+                "field": "cursor",
+                "location": "query",
+                "message": "Invalid cursor for this sort order; start again from the first page.",
+            }
+        ],
+    )
 
 
 async def search_listings(
     session: AsyncSession, *, today: date, params: ListingSearchParams
-) -> list[Listing]:
-    """Listings a company could book now: OPEN, and not past the last pickup day (UTC),
-    narrowed by the filters in `params`."""
+) -> tuple[list[Listing], str | None]:
+    """One page of listings a company could book now: OPEN, and not past the last pickup
+    day (UTC), narrowed by the filters in `params`.
+
+    Pages are ordered by (sort key, id) in the chosen direction and the cursor holds the last
+    row's key and id, so listings that share a sort value are never skipped or repeated.
+    Returns the page and the cursor for the next one, or None on the last page.
+    """
     query = select(Listing).where(
         Listing.status == ListingStatus.OPEN.value, Listing.pickup_to >= today
     )
@@ -213,5 +229,32 @@ async def search_listings(
         query = query.where(Listing.pickup_from <= params.date_to)
     if params.date_from is not None:
         query = query.where(Listing.pickup_to >= params.date_from)
-    query = query.order_by(Listing.pickup_from, Listing.id).limit(_SEARCH_LIMIT)
-    return list((await session.scalars(query)).all())
+
+    sort_column = getattr(Listing, params.sort.value)
+    descending = params.direction is SortDirection.DESC
+    if params.cursor is not None:
+        try:
+            after = decode_cursor(params.cursor)
+        except InvalidCursor:
+            raise _invalid_cursor() from None
+        if (after.sort, after.direction) != (params.sort, params.direction):
+            raise _invalid_cursor()
+        position = tuple_(sort_column, Listing.id)
+        after_key = tuple_(literal(after.key, sort_column.type), literal(after.id, Listing.id.type))
+        query = query.where(position < after_key if descending else position > after_key)
+    order = (sort_column.desc(), Listing.id.desc()) if descending else (sort_column, Listing.id)
+    # One extra row tells us whether another page exists.
+    rows = list((await session.scalars(query.order_by(*order).limit(params.limit + 1))).all())
+    page = rows[: params.limit]
+    next_cursor = None
+    if len(rows) > params.limit:
+        last = page[-1]
+        next_cursor = encode_cursor(
+            Cursor(
+                sort=params.sort,
+                direction=params.direction,
+                key=getattr(last, params.sort.value),
+                id=last.id,
+            )
+        )
+    return page, next_cursor

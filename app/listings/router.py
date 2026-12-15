@@ -35,8 +35,10 @@ async def search_listings(
     session: SessionDep,
     today: TodayDep,
 ) -> ListingPage:
-    listings = await service.search_listings(session, today=today, params=params)
-    return ListingPage(items=[ListingOut.from_model(listing) for listing in listings])
+    listings, next_cursor = await service.search_listings(session, today=today, params=params)
+    return ListingPage(
+        items=[ListingOut.from_model(listing) for listing in listings], next_cursor=next_cursor
+    )
 
 
 @router.get("/{listing_id}")
