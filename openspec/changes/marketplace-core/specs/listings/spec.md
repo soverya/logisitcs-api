@@ -1,0 +1,77 @@
+# Spec Delta
+
+## Purpose
+
+Lets companies publish freight to the marketplace: either cargo that needs transport or spare truck capacity, each on a defined route with size and a fixed price.
+
+## ADDED Requirements
+
+### Requirement: Create listing
+The system SHALL let an authenticated user create a listing for their company with kind, route, load type, size, price and pickup window.
+
+#### Scenario: Valid CARGO listing
+- **WHEN** a user submits kind `CARGO`, origin and destination (city and ISO country code), load type `LTL`, weight in kg, a price and a pickup window
+- **THEN** the system creates the listing with status `OPEN`, owned by the user's company
+
+#### Scenario: Valid CAPACITY listing
+- **WHEN** a user submits kind `CAPACITY` with the same required fields
+- **THEN** the system creates the listing with status `OPEN`
+
+#### Scenario: Invalid size
+- **WHEN** weight is zero or negative, or any provided volume, pallet count or loading meters is not positive
+- **THEN** the system rejects the request with a validation error
+
+#### Scenario: Invalid route or window
+- **WHEN** origin equals destination, or the pickup window ends before it starts, or ends in the past
+- **THEN** the system rejects the request with a validation error
+
+### Requirement: Fixed price representation
+The system SHALL store and return the price as an integer amount in minor currency units together with an ISO 4217 currency code.
+
+#### Scenario: Price round-trip
+- **WHEN** a listing is created with price 125000 and currency `EUR`
+- **THEN** reading it returns exactly 125000 and `EUR`
+
+#### Scenario: Non-positive price
+- **WHEN** the price is zero or negative
+- **THEN** the system rejects the request with a validation error
+
+### Requirement: Read listing
+The system SHALL let any authenticated user read an `OPEN` listing, and SHALL restrict a non-open listing to the owning company and the booking company.
+
+#### Scenario: Open listing visible to others
+- **WHEN** a user from another company requests an `OPEN` listing
+- **THEN** the system returns it
+
+#### Scenario: Booked listing hidden from third parties
+- **WHEN** a user who is neither from the owning company nor the booking company requests a `BOOKED` listing
+- **THEN** the system responds as not found
+
+### Requirement: Edit listing
+The system SHALL let users of the owning company edit a listing only while it is `OPEN`.
+
+#### Scenario: Edit open listing
+- **WHEN** a user of the owning company changes the price of an `OPEN` listing
+- **THEN** the system saves the change
+
+#### Scenario: Edit booked listing
+- **WHEN** a user attempts to edit a listing whose status is not `OPEN`
+- **THEN** the system rejects the request with a conflict error
+
+#### Scenario: Edit by another company
+- **WHEN** a user from another company attempts to edit the listing
+- **THEN** the system responds as not found
+
+### Requirement: Cancel open listing
+The system SHALL let users of the owning company cancel a listing that is `OPEN`.
+
+#### Scenario: Cancel open listing
+- **WHEN** a user of the owning company cancels an `OPEN` listing
+- **THEN** the listing status becomes `CANCELLED` and it no longer appears in search
+
+### Requirement: Listing lifecycle
+The system SHALL allow only these status transitions: `OPEN → BOOKED`, `BOOKED → OPEN` (booking cancelled), `BOOKED → COMPLETED`, and `OPEN → CANCELLED`.
+
+#### Scenario: Illegal transition
+- **WHEN** an action would move a listing along any other transition, such as `COMPLETED → OPEN`
+- **THEN** the system rejects it with a conflict error and leaves the listing unchanged
