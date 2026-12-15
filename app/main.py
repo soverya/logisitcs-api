@@ -1,11 +1,23 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from app.core import health
+from app.core.session import create_engine_and_sessions
 from app.core.settings import Settings, load_settings
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    yield
+    await app.state.engine.dispose()
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
-    app = FastAPI(title="Logistics API")
-    app.state.settings = settings or load_settings()
+    settings = settings or load_settings()
+    app = FastAPI(title="Logistics API", lifespan=lifespan)
+    app.state.settings = settings
+    app.state.engine, app.state.session_factory = create_engine_and_sessions(settings.database_url)
     app.include_router(health.router)
     return app

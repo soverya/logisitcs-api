@@ -7,7 +7,7 @@
 - [x] 1.3 Add Dockerfile and `docker-compose.yml` with the API and PostgreSQL; verify `docker compose up` serves `/health` with HTTP 200
 - [x] 1.4 Add settings from environment variables (database URL with the `postgresql+asyncpg` scheme, JWT secret) and a `.env.example`; verify the app fails fast with a clear error when required settings are missing
 - [x] 1.5 Set up Alembic running migrations through the async engine, plus pytest-asyncio fixtures that apply migrations to a Postgres test database; verify a trivial migration applies and rolls back, and an async query runs in a test
-- [ ] 1.6 Add the request-scoped `AsyncSession` dependency (`async_sessionmaker`, `expire_on_commit=False`); verify with a test that each request gets its own session and that it is closed afterwards
+- [x] 1.6 Add the request-scoped `AsyncSession` dependency (`async_sessionmaker`, `expire_on_commit=False`); verify with a test that each request gets its own session and that it is closed afterwards
 - [ ] 1.7 Add the error shape and handlers (401, 403, 404, 409, 422, including FastAPI validation errors converted to the shape); verify a test per status code checks the code and body shape
 - [ ] 1.8 Add the injectable clock returning today's UTC date; verify a test overrides it and sees the overridden date
 - [ ] 1.9 Write README sections for running, testing and the layout; verify the commands run as written
