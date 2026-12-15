@@ -3,9 +3,32 @@ from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import ValidationFailed
+from app.core.errors import Conflict, ValidationFailed
 from app.listings.models import Listing, ListingStatus
 from app.listings.schemas import ListingCreate
+
+# The listing lifecycle from the listings spec. Anything not listed is illegal.
+_ALLOWED_TRANSITIONS: dict[ListingStatus, frozenset[ListingStatus]] = {
+    ListingStatus.OPEN: frozenset({ListingStatus.BOOKED, ListingStatus.CANCELLED}),
+    ListingStatus.BOOKED: frozenset({ListingStatus.OPEN, ListingStatus.COMPLETED}),
+    ListingStatus.COMPLETED: frozenset(),
+    ListingStatus.CANCELLED: frozenset(),
+}
+
+
+def transition_status(listing: Listing, target: ListingStatus) -> None:
+    """Move a listing to `target`, or raise Conflict and leave it unchanged.
+
+    This is the only code that writes `listing.status` after creation. It does
+    not commit; the calling service owns the transaction.
+    """
+    current = ListingStatus(listing.status)
+    if target not in _ALLOWED_TRANSITIONS[current]:
+        raise Conflict(
+            f"A listing cannot move from {current.value} to {target.value}.",
+            code="illegal_status_transition",
+        )
+    listing.status = target.value
 
 
 async def create_listing(
