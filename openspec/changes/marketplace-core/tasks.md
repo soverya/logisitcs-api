@@ -10,7 +10,7 @@
 - [x] 1.6 Add the request-scoped `AsyncSession` dependency (`async_sessionmaker`, `expire_on_commit=False`); verify with a test that each request gets its own session and that it is closed afterwards
 - [x] 1.7 Add the error shape and handlers (401, 403, 404, 409, 422, including FastAPI validation errors converted to the shape); verify a test per status code checks the code and body shape
 - [x] 1.8 Add the injectable clock returning today's UTC date; verify a test overrides it and sees the overridden date
-- [ ] 1.9 Write README sections for running, testing and the layout; verify the commands run as written
+- [x] 1.9 Write README sections for running, testing and the layout; verify the commands run as written
 
 ## 2. Accounts
 
