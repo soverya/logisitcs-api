@@ -2,8 +2,8 @@
 
 ## 1. Project skeleton
 
-- [ ] 1.1 Create the Python project with `uv`, the FastAPI app factory, the `core/`, `accounts/`, `listings/` and `bookings/` packages, and an async `GET /health`; verify `uv run pytest` passes an async health-check test
-- [ ] 1.2 Add `ruff` config and verify `ruff check` and `ruff format --check` pass
+- [x] 1.1 Create the Python project with `uv`, the FastAPI app factory, the `core/`, `accounts/`, `listings/` and `bookings/` packages, and an async `GET /health`; verify `uv run pytest` passes an async health-check test
+- [x] 1.2 Add `ruff` config and verify `ruff check` and `ruff format --check` pass
 - [ ] 1.3 Add Dockerfile and `docker-compose.yml` with the API and PostgreSQL; verify `docker compose up` serves `/health` with HTTP 200
 - [ ] 1.4 Add settings from environment variables (database URL with the `postgresql+asyncpg` scheme, JWT secret) and a `.env.example`; verify the app fails fast with a clear error when required settings are missing
 - [ ] 1.5 Set up Alembic running migrations through the async engine, plus pytest-asyncio fixtures that apply migrations to a Postgres test database; verify a trivial migration applies and rolls back, and an async query runs in a test
