@@ -127,6 +127,39 @@ async def test_owner_edits_the_price_of_an_open_listing(client, owner) -> None:
     assert reread.json()["price_minor"] == 99000
 
 
+async def test_owner_clears_the_asking_price(client, owner) -> None:
+    listing = await post_listing(client, owner)
+
+    response = await client.patch(
+        f"{LISTINGS}/{listing['id']}", json={"price_minor": None}, headers=owner
+    )
+
+    assert response.status_code == 200, response.text
+    assert (response.json()["price_minor"], response.json()["currency"]) == (None, "EUR")
+    reread = await client.get(f"{LISTINGS}/{listing['id']}", headers=owner)
+    assert reread.json()["price_minor"] is None
+
+
+async def test_edit_without_price_keeps_the_asking_price(client, owner) -> None:
+    listing = await post_listing(client, owner)
+
+    response = await client.patch(f"{LISTINGS}/{listing['id']}", json={"pallets": 4}, headers=owner)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["price_minor"] == 125000
+
+
+async def test_owner_sets_a_price_on_an_unpriced_listing(client, owner) -> None:
+    listing = await post_listing(client, owner, price_minor=None)
+
+    response = await client.patch(
+        f"{LISTINGS}/{listing['id']}", json={"price_minor": 80000}, headers=owner
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["price_minor"] == 80000
+
+
 async def test_edit_can_replace_the_route_and_clear_an_optional_field(client, owner) -> None:
     listing = await post_listing(client, owner, pallets=10)
 

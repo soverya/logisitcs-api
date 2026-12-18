@@ -57,7 +57,7 @@ class Listing(Base):
         CheckConstraint(
             "loading_meters IS NULL OR loading_meters > 0", name="loading_meters_positive"
         ),
-        CheckConstraint("price_minor > 0", name="price_positive"),
+        CheckConstraint("price_minor IS NULL OR price_minor > 0", name="price_positive"),
         CheckConstraint("currency = 'EUR'", name="currency_supported"),
         CheckConstraint("pickup_to >= pickup_from", name="pickup_window_ordered"),
         CheckConstraint("origin_country ~ '^[A-Z]{2}$'", name="origin_country_iso_alpha2"),
@@ -109,7 +109,8 @@ class Listing(Base):
     pallets: Mapped[int | None] = mapped_column(Integer)
     loading_meters: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
 
-    price_minor: Mapped[int] = mapped_column(BigInteger)
+    # Optional asking price; NULL means the owner waits for offers.
+    price_minor: Mapped[int | None] = mapped_column(BigInteger)
     currency: Mapped[str] = mapped_column(CHAR(3), default="EUR")
 
     pickup_from: Mapped[date] = mapped_column(Date)

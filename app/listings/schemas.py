@@ -47,7 +47,12 @@ class ListingFields(BaseModel):
     volume_m3: Decimal | None = Field(default=None, gt=0, max_digits=8, decimal_places=2)
     pallets: int | None = Field(default=None, gt=0, le=MAX_PALLETS)
     loading_meters: Decimal | None = Field(default=None, gt=0, max_digits=5, decimal_places=2)
-    price_minor: int = Field(gt=0, le=MAX_PRICE_MINOR, description="Price in euro cents.")
+    price_minor: int | None = Field(
+        default=None,
+        gt=0,
+        le=MAX_PRICE_MINOR,
+        description="Asking price in euro cents. Null means no asking price.",
+    )
     currency: Literal["EUR"] = "EUR"
     pickup_from: date
     pickup_to: date

@@ -25,7 +25,7 @@
 - [x] 3.2 Create-listing endpoint with validation rules from the spec; verify tests for CARGO, CAPACITY, bad size, unsupported currency, same origin and destination, inverted window, and a window ending before today (using the injected clock)
 - [x] 3.3 Status transition function in `listings/service.py` with the allowed moves; verify a table-driven test covers every allowed and several illegal transitions
 - [x] 3.4 Read, edit and cancel endpoints with company ownership and visibility rules, with edit schemas that exclude `status`; verify tests for 404 on other companies' non-open listings, edit only while `OPEN`, cancel, and that a request cannot set `status`
-- [ ] 3.5 Migration making listing `price_minor` nullable (check `price_minor IS NULL OR price_minor > 0`); create and edit accept a missing or cleared asking price; verify tests for create without price, clearing the price by edit, and reading a listing with no price
+- [x] 3.5 Migration making listing `price_minor` nullable (check `price_minor IS NULL OR price_minor > 0`); create and edit accept a missing or cleared asking price; verify tests for create without price, clearing the price by edit, and reading a listing with no price
 
 ## 4. Listing search
 

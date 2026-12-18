@@ -95,6 +95,24 @@ async def test_price_and_currency_round_trip_exactly(client: AsyncClient, make_a
     assert (created["price_minor"], created["currency"]) == (1, "EUR")
 
 
+@pytest.mark.parametrize("omit", [True, False], ids=["omitted", "explicit-null"])
+async def test_listing_without_asking_price_is_created(
+    client: AsyncClient, make_account, omit: bool
+) -> None:
+    headers = await make_account()
+    body = payload(price_minor=None)
+    if omit:
+        del body["price_minor"]
+
+    response = await client.post(LISTINGS, json=body, headers=headers)
+
+    assert response.status_code == 201, response.text
+    created = response.json()
+    assert (created["status"], created["price_minor"], created["currency"]) == ("OPEN", None, "EUR")
+    reread = (await client.get(f"{LISTINGS}/{created['id']}", headers=headers)).json()
+    assert (reread["price_minor"], reread["currency"]) == (None, "EUR")
+
+
 async def test_country_and_city_are_normalised(client: AsyncClient, make_account) -> None:
     headers = await make_account()
 
@@ -149,9 +167,9 @@ async def test_missing_required_fields_are_all_reported(client: AsyncClient, mak
     response = await client.post(LISTINGS, json={}, headers=headers)
 
     assert response.status_code == 422
-    assert {"kind", "load_type", "origin", "destination", "weight_kg", "price_minor"} <= set(
-        fields(response)
-    )
+    reported = set(fields(response))
+    assert {"kind", "load_type", "origin", "destination", "weight_kg"} <= reported
+    assert "price_minor" not in reported  # the asking price is optional
 
 
 @pytest.mark.parametrize(

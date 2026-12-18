@@ -49,6 +49,18 @@ async def test_listing_round_trips_with_defaults(db_session: AsyncSession) -> No
     await db_session.rollback()
 
 
+async def test_listing_without_asking_price_is_stored_as_null(db_session: AsyncSession) -> None:
+    company = await _company(db_session)
+    listing = _listing(company.id, price_minor=None)
+    db_session.add(listing)
+    await db_session.flush()
+    await db_session.refresh(listing)
+
+    assert listing.price_minor is None
+    assert listing.currency == "EUR"
+    await db_session.rollback()
+
+
 @pytest.mark.parametrize(
     ("overrides", "constraint"),
     [
