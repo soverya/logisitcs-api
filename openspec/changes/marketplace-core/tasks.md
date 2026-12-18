@@ -39,6 +39,7 @@
 
 - [x] 5.1 Migration and model for `booking` (status `ACTIVE`, `CANCELLED`, `COMPLETED`) with a partial unique index allowing one `ACTIVE` booking per listing; verify the DB rejects a second active booking
 - [x] 5.2 Migration and model for `offer` (status `PENDING`, `ACCEPTED`, `DECLINED`, `WITHDRAWN`, `REJECTED`; `price_minor`; `currency` constrained to `EUR`) with a partial unique index for one `PENDING` offer per company per listing; add a unique, required `offer_id` to `booking` in a new migration; verify the DB rejects a second pending offer from one company and a second booking for one offer
+- [ ] 5.2a Consolidate shared code before the offer endpoints, with no behavior change: move the duplicated test helpers (`LISTINGS`, `TODAY`, `fixed_today`, `payload`, `post_listing` with one return contract, `fields`, `force`/`force_status`, `_company`, `_listing`) into shared test fixtures so no test module imports another; share `_UUID_DEFAULT`, `_NOW` and one status-check helper from `app/core/db.py` across the models; fix the stale `TODO(task 5.2)` in `listings/service.py`; verify the full suite passes with the same test count, `ruff` is clean, and `alembic check` reports no drift
 - [ ] 5.3 Make-offer endpoint; verify tests for success, price defaulting to the asking price, missing price on an unpriced listing (422), own listing (422), non-open listing (409), expired listing at the boundary day (409), and a second pending offer (409)
 - [ ] 5.4 Withdraw (offerer) and decline (owner) endpoints; verify tests for each, conflict on a non-pending offer, and 404 for third parties
 - [ ] 5.5 Offer listing endpoints: the owner lists offers on a listing, a company lists its own offers, with a status filter; verify sealed visibility (404 on others' offers) and that listing and search responses carry no offer count
@@ -51,6 +52,7 @@
 
 ## 6. Integration and docs
 
+- [ ] 6.0 Leftover review: run `vulture` and a duplicate scan over `app` and `tests`, remove code paths and helpers made obsolete by tasks 5.x (for example `force_status` where real accept, cancel and complete now exist), and record confirmed false positives (routes, validators, model fields) in a vulture allowlist; verify the suite and `ruff` pass and `vulture` reports nothing outside the allowlist
 - [ ] 6.1 End-to-end test of the full flow (register two companies, post, search, offer, accept, complete); verify it passes against the Docker Postgres
 - [ ] 6.2 Confirm the generated OpenAPI document lists all endpoints and error shape; verify by opening `/docs` and checking the endpoints against the specs
 - [ ] 6.3 Run `openspec validate marketplace-core --strict`; verify it reports no errors
