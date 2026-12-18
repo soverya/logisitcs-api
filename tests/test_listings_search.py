@@ -1,34 +1,12 @@
-import uuid
 from datetime import date, timedelta
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import update
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import utc_today
-from app.listings.models import Listing
+from tests.helpers import LISTINGS, TODAY, force_listing, post_listing
 
-LISTINGS = "/api/v1/listings"
-TODAY = date(2026, 12, 15)
-
-
-@pytest.fixture(autouse=True)
-def fixed_today(app) -> None:
-    app.dependency_overrides[utc_today] = lambda: TODAY
-
-
-def payload(**overrides) -> dict:
-    return {
-        "kind": "CARGO",
-        "load_type": "LTL",
-        "origin": {"city": "Warsaw", "country": "PL"},
-        "destination": {"city": "Riga", "country": "LV"},
-        "weight_kg": 1200,
-        "price_minor": 125000,
-        "pickup_from": "2026-12-20",
-        "pickup_to": "2026-12-22",
-    } | overrides
+pytestmark = pytest.mark.usefixtures("fixed_today")
 
 
 @pytest.fixture
@@ -41,24 +19,10 @@ async def poster(make_account) -> dict[str, str]:
     return await make_account("Poster Ltd", "poster@poster.example")
 
 
-async def post_listing(client: AsyncClient, headers: dict[str, str], **overrides) -> str:
-    response = await client.post(LISTINGS, json=payload(**overrides), headers=headers)
-    assert response.status_code == 201, response.text
-    return response.json()["id"]
-
-
 async def search(client: AsyncClient, headers: dict[str, str], **params) -> list[str]:
     response = await client.get(LISTINGS, params=params, headers=headers)
     assert response.status_code == 200, response.text
     return [item["id"] for item in response.json()["items"]]
-
-
-async def force(db_session: AsyncSession, listing_id: str, **values) -> None:
-    """Set columns directly: booking and time travel are not available through the API."""
-    await db_session.execute(
-        update(Listing).where(Listing.id == uuid.UUID(listing_id)).values(**values)
-    )
-    await db_session.commit()
 
 
 async def test_search_returns_open_listings_of_all_companies(client, headers, poster) -> None:
@@ -83,7 +47,7 @@ async def test_search_excludes_non_open_listings(
 ) -> None:
     open_id = await post_listing(client, poster)
     other_id = await post_listing(client, poster)
-    await force(db_session, other_id, status=status)
+    await force_listing(db_session, other_id, status=status)
 
     assert await search(client, headers) == [open_id]
 
@@ -93,7 +57,7 @@ async def test_search_excludes_a_listing_whose_last_pickup_was_yesterday(
 ) -> None:
     current = await post_listing(client, poster)
     expired = await post_listing(client, poster)
-    await force(
+    await force_listing(
         db_session,
         expired,
         pickup_from=TODAY - timedelta(days=3),
@@ -107,7 +71,9 @@ async def test_search_includes_a_listing_whose_last_pickup_is_today(
     client, db_session, headers, poster
 ) -> None:
     last_day = await post_listing(client, poster)
-    await force(db_session, last_day, pickup_from=TODAY - timedelta(days=2), pickup_to=TODAY)
+    await force_listing(
+        db_session, last_day, pickup_from=TODAY - timedelta(days=2), pickup_to=TODAY
+    )
 
     assert await search(client, headers) == [last_day]
 
@@ -264,7 +230,7 @@ async def test_filters_never_bring_back_non_bookable_listings(
     client, db_session, headers, poster
 ) -> None:
     booked = await post_listing(client, poster, kind="CAPACITY")
-    await force(db_session, booked, status="BOOKED")
+    await force_listing(db_session, booked, status="BOOKED")
 
     assert await search(client, headers, kind="CAPACITY") == []
 

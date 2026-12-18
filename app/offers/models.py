@@ -6,10 +6,7 @@ from sqlalchemy import BigInteger, CheckConstraint, ForeignKey, Index, String, t
 from sqlalchemy.dialects.postgresql import CHAR, TIMESTAMP, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.db import Base
-
-_UUID_DEFAULT = text("gen_random_uuid()")
-_NOW = text("now()")
+from app.core.db import NOW, UUID_DEFAULT, Base, enum_check
 
 
 class OfferStatus(enum.StrEnum):
@@ -20,13 +17,10 @@ class OfferStatus(enum.StrEnum):
     REJECTED = "REJECTED"  # closed by the system: another offer won or the listing was cancelled
 
 
-_STATUS_VALUES = ", ".join(f"'{member.value}'" for member in OfferStatus)
-
-
 class Offer(Base):
     __tablename__ = "offers"
     __table_args__ = (
-        CheckConstraint(f"status IN ({_STATUS_VALUES})", name="status_valid"),
+        CheckConstraint(enum_check("status", OfferStatus), name="status_valid"),
         CheckConstraint("price_minor > 0", name="price_positive"),
         CheckConstraint("currency = 'EUR'", name="currency_supported"),
         # One open offer per company per listing: a company changes its price by withdrawing
@@ -42,7 +36,7 @@ class Offer(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=_UUID_DEFAULT
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=UUID_DEFAULT
     )
     listing_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("listings.id", ondelete="CASCADE"), index=True
@@ -57,7 +51,7 @@ class Offer(Base):
     price_minor: Mapped[int] = mapped_column(BigInteger)
     currency: Mapped[str] = mapped_column(CHAR(3), default="EUR")
 
-    created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=_NOW)
+    created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(
-        TIMESTAMP(timezone=True), server_default=_NOW, onupdate=_NOW
+        TIMESTAMP(timezone=True), server_default=NOW, onupdate=NOW
     )

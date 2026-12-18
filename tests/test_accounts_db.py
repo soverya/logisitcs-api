@@ -6,19 +6,11 @@ from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.accounts.models import Company, User
-
-
-async def _company(
-    session: AsyncSession, name: str = "Acme Freight", country: str = "PL"
-) -> Company:
-    company = Company(name=name, country=country)
-    session.add(company)
-    await session.flush()
-    return company
+from tests.helpers import add_company
 
 
 async def test_company_and_user_get_uuid_keys(db_session: AsyncSession) -> None:
-    company = await _company(db_session)
+    company = await add_company(db_session)
     user = User(company_id=company.id, email="a@example.com", password_hash="x")
     db_session.add(user)
     await db_session.flush()
@@ -29,8 +21,8 @@ async def test_company_and_user_get_uuid_keys(db_session: AsyncSession) -> None:
 
 
 async def test_duplicate_email_is_rejected_by_the_database(db_session: AsyncSession) -> None:
-    first = await _company(db_session, "First")
-    second = await _company(db_session, "Second")
+    first = await add_company(db_session, "First")
+    second = await add_company(db_session, "Second")
     db_session.add(User(company_id=first.id, email="same@example.com", password_hash="x"))
     await db_session.flush()
 
@@ -41,7 +33,7 @@ async def test_duplicate_email_is_rejected_by_the_database(db_session: AsyncSess
 
 
 async def test_company_can_have_only_one_user(db_session: AsyncSession) -> None:
-    company = await _company(db_session)
+    company = await add_company(db_session)
     db_session.add(User(company_id=company.id, email="one@example.com", password_hash="x"))
     await db_session.flush()
 
@@ -52,7 +44,7 @@ async def test_company_can_have_only_one_user(db_session: AsyncSession) -> None:
 
 
 async def test_email_must_be_stored_lowercase(db_session: AsyncSession) -> None:
-    company = await _company(db_session)
+    company = await add_company(db_session)
     db_session.add(User(company_id=company.id, email="Mixed@Example.com", password_hash="x"))
 
     with pytest.raises(IntegrityError, match="ck_users_email_lowercase"):

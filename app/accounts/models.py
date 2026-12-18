@@ -1,14 +1,11 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, String, text
+from sqlalchemy import CheckConstraint, ForeignKey, String
 from sqlalchemy.dialects.postgresql import TIMESTAMP, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.db import Base
-
-_UUID_DEFAULT = text("gen_random_uuid()")
-_NOW = text("now()")
+from app.core.db import NOW, UUID_DEFAULT, Base
 
 
 class Company(Base):
@@ -16,11 +13,11 @@ class Company(Base):
     __table_args__ = (CheckConstraint("country ~ '^[A-Z]{2}$'", name="country_iso_alpha2"),)
 
     id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=_UUID_DEFAULT
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=UUID_DEFAULT
     )
     name: Mapped[str] = mapped_column(String(200))
     country: Mapped[str] = mapped_column(String(2))
-    created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=_NOW)
+    created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=NOW)
 
 
 class User(Base):
@@ -28,7 +25,7 @@ class User(Base):
     __table_args__ = (CheckConstraint("email = lower(email)", name="email_lowercase"),)
 
     id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=_UUID_DEFAULT
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=UUID_DEFAULT
     )
     # unique=True on company_id is the "one user per company" rule for v1.
     company_id: Mapped[uuid.UUID] = mapped_column(
@@ -36,4 +33,4 @@ class User(Base):
     )
     email: Mapped[str] = mapped_column(String(320), unique=True)
     password_hash: Mapped[str] = mapped_column(String(255))
-    created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=_NOW)
+    created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=NOW)

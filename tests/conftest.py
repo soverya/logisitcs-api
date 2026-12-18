@@ -18,9 +18,11 @@ from sqlalchemy.ext.asyncio import (
 )
 
 import app.models  # noqa: F401  (registers every table on Base.metadata)
+from app.core.clock import utc_today
 from app.core.db import Base
 from app.core.settings import Settings
 from app.main import create_app
+from tests.helpers import TODAY
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TEST_URL = "postgresql+asyncpg://logistics:logistics@localhost:5432/logistics_test"
@@ -112,6 +114,13 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     """HTTP client for the real app."""
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
+
+
+@pytest.fixture
+def fixed_today(app: FastAPI) -> None:
+    """Pin the app's "today" to TODAY. Opt in per module with
+    `pytestmark = pytest.mark.usefixtures("fixed_today")`."""
+    app.dependency_overrides[utc_today] = lambda: TODAY
 
 
 @pytest.fixture

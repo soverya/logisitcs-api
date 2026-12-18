@@ -96,7 +96,7 @@ async def get_listing(
     """An OPEN listing is visible to everyone; any other listing only to its owner.
 
     Hidden listings are reported as not found so their existence is not leaked.
-    TODO(task 5.2): also show a non-open listing to the company that booked it.
+    TODO(task 5.6): also show a non-open listing to the company that booked it.
     """
     listing = await session.get(Listing, listing_id)
     if listing is None or (

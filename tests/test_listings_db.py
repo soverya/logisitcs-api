@@ -5,38 +5,13 @@ import pytest
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.accounts.models import Company
-from app.listings.models import Listing, ListingStatus
-
-
-async def _company(session: AsyncSession) -> Company:
-    company = Company(name="Acme Freight", country="PL")
-    session.add(company)
-    await session.flush()
-    return company
-
-
-def _listing(company_id: uuid.UUID, **overrides) -> Listing:
-    values = {
-        "company_id": company_id,
-        "kind": "CARGO",
-        "load_type": "LTL",
-        "origin_city": "Warsaw",
-        "origin_country": "PL",
-        "destination_city": "Riga",
-        "destination_country": "LV",
-        "weight_kg": 1000,
-        "price_minor": 125000,
-        "currency": "EUR",
-        "pickup_from": date(2026, 12, 20),
-        "pickup_to": date(2026, 12, 22),
-    } | overrides
-    return Listing(**values)
+from app.listings.models import ListingStatus
+from tests.helpers import add_company, listing_row
 
 
 async def test_listing_round_trips_with_defaults(db_session: AsyncSession) -> None:
-    company = await _company(db_session)
-    listing = _listing(company.id, volume_m3="12.50", pallets=6, loading_meters="3.2")
+    company = await add_company(db_session)
+    listing = listing_row(company.id, volume_m3="12.50", pallets=6, loading_meters="3.2")
     db_session.add(listing)
     await db_session.flush()
     await db_session.refresh(listing)
@@ -50,8 +25,8 @@ async def test_listing_round_trips_with_defaults(db_session: AsyncSession) -> No
 
 
 async def test_listing_without_asking_price_is_stored_as_null(db_session: AsyncSession) -> None:
-    company = await _company(db_session)
-    listing = _listing(company.id, price_minor=None)
+    company = await add_company(db_session)
+    listing = listing_row(company.id, price_minor=None)
     db_session.add(listing)
     await db_session.flush()
     await db_session.refresh(listing)
@@ -89,8 +64,8 @@ async def test_listing_without_asking_price_is_stored_as_null(db_session: AsyncS
 async def test_database_rejects_invalid_rows(
     db_session: AsyncSession, overrides: dict, constraint: str
 ) -> None:
-    company = await _company(db_session)
-    db_session.add(_listing(company.id, **overrides))
+    company = await add_company(db_session)
+    db_session.add(listing_row(company.id, **overrides))
 
     with pytest.raises(IntegrityError, match=constraint):
         await db_session.flush()
@@ -100,9 +75,9 @@ async def test_database_rejects_invalid_rows(
 async def test_same_city_name_in_another_country_is_a_valid_route(
     db_session: AsyncSession,
 ) -> None:
-    company = await _company(db_session)
+    company = await add_company(db_session)
     db_session.add(
-        _listing(
+        listing_row(
             company.id,
             origin_city="Valencia",
             origin_country="ES",
@@ -116,9 +91,9 @@ async def test_same_city_name_in_another_country_is_a_valid_route(
 
 
 async def test_one_day_pickup_window_is_allowed(db_session: AsyncSession) -> None:
-    company = await _company(db_session)
+    company = await add_company(db_session)
     db_session.add(
-        _listing(company.id, pickup_from=date(2026, 12, 20), pickup_to=date(2026, 12, 20))
+        listing_row(company.id, pickup_from=date(2026, 12, 20), pickup_to=date(2026, 12, 20))
     )
 
     await db_session.flush()
@@ -126,7 +101,7 @@ async def test_one_day_pickup_window_is_allowed(db_session: AsyncSession) -> Non
 
 
 async def test_listing_requires_an_existing_company(db_session: AsyncSession) -> None:
-    db_session.add(_listing(uuid.uuid4()))
+    db_session.add(listing_row(uuid.uuid4()))
 
     with pytest.raises(IntegrityError, match="fk_listings_company_id_companies"):
         await db_session.flush()
@@ -134,8 +109,8 @@ async def test_listing_requires_an_existing_company(db_session: AsyncSession) ->
 
 
 async def test_overlong_country_code_is_rejected(db_session: AsyncSession) -> None:
-    company = await _company(db_session)
-    db_session.add(_listing(company.id, origin_country="POL"))
+    company = await add_company(db_session)
+    db_session.add(listing_row(company.id, origin_country="POL"))
 
     with pytest.raises(DataError):
         await db_session.flush()

@@ -17,10 +17,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import CHAR, TIMESTAMP, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.core.db import Base
-
-_UUID_DEFAULT = text("gen_random_uuid()")
-_NOW = text("now()")
+from app.core.db import NOW, UUID_DEFAULT, Base, enum_check
 
 
 class ListingKind(enum.StrEnum):
@@ -40,17 +37,12 @@ class ListingStatus(enum.StrEnum):
     CANCELLED = "CANCELLED"
 
 
-def _in(column: str, enum_cls: type[enum.StrEnum]) -> str:
-    values = ", ".join(f"'{member.value}'" for member in enum_cls)
-    return f"{column} IN ({values})"
-
-
 class Listing(Base):
     __tablename__ = "listings"
     __table_args__ = (
-        CheckConstraint(_in("kind", ListingKind), name="kind_valid"),
-        CheckConstraint(_in("load_type", LoadType), name="load_type_valid"),
-        CheckConstraint(_in("status", ListingStatus), name="status_valid"),
+        CheckConstraint(enum_check("kind", ListingKind), name="kind_valid"),
+        CheckConstraint(enum_check("load_type", LoadType), name="load_type_valid"),
+        CheckConstraint(enum_check("status", ListingStatus), name="status_valid"),
         CheckConstraint("weight_kg > 0", name="weight_positive"),
         CheckConstraint("volume_m3 IS NULL OR volume_m3 > 0", name="volume_positive"),
         CheckConstraint("pallets IS NULL OR pallets > 0", name="pallets_positive"),
@@ -90,7 +82,7 @@ class Listing(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=_UUID_DEFAULT
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, server_default=UUID_DEFAULT
     )
     company_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("companies.id", ondelete="CASCADE"), index=True
@@ -116,7 +108,7 @@ class Listing(Base):
     pickup_from: Mapped[date] = mapped_column(Date)
     pickup_to: Mapped[date] = mapped_column(Date)
 
-    created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=_NOW)
+    created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(
-        TIMESTAMP(timezone=True), server_default=_NOW, onupdate=_NOW
+        TIMESTAMP(timezone=True), server_default=NOW, onupdate=NOW
     )

@@ -1,13 +1,9 @@
 import pytest
 from httpx import AsyncClient
 
-from app.core.clock import utc_today
-from tests.test_listings_search import LISTINGS, TODAY, post_listing
+from tests.helpers import LISTINGS, post_listing
 
-
-@pytest.fixture(autouse=True)
-def fixed_today(app) -> None:
-    app.dependency_overrides[utc_today] = lambda: TODAY
+pytestmark = pytest.mark.usefixtures("fixed_today")
 
 
 @pytest.fixture

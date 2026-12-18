@@ -1,6 +1,5 @@
 """The common search paths use an index on a realistically sized table."""
 
-from datetime import date
 from typing import Any
 
 import pytest
@@ -10,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from app.accounts.models import Company
 from app.listings import service
 from app.listings.schemas import ListingSearchParams
+from tests.helpers import TODAY
 
-TODAY = date(2026, 12, 15)
 ROWS = 20_000
 
 # 10 origin countries x 10 destination countries; PL -> LV is 1% of rows. One row in seven

@@ -1,5 +1,4 @@
 import uuid
-from datetime import date
 
 import pytest
 from sqlalchemy.exc import IntegrityError
@@ -8,39 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.accounts.models import Company
 from app.listings.models import Listing
 from app.offers.models import Offer, OfferStatus
-
-
-async def _company(session: AsyncSession, name: str) -> Company:
-    company = Company(name=name, country="PL")
-    session.add(company)
-    await session.flush()
-    return company
-
-
-async def _listing(session: AsyncSession, company_id: uuid.UUID) -> Listing:
-    listing = Listing(
-        company_id=company_id,
-        kind="CARGO",
-        load_type="LTL",
-        origin_city="Warsaw",
-        origin_country="PL",
-        destination_city="Riga",
-        destination_country="LV",
-        weight_kg=1000,
-        price_minor=125000,
-        currency="EUR",
-        pickup_from=date(2026, 12, 20),
-        pickup_to=date(2026, 12, 22),
-    )
-    session.add(listing)
-    await session.flush()
-    return listing
+from tests.helpers import add_company, add_listing
 
 
 async def _parties(session: AsyncSession) -> tuple[Listing, Company]:
-    owner = await _company(session, "Owner Freight")
-    offerer = await _company(session, "Carrier Logistics")
-    listing = await _listing(session, owner.id)
+    owner = await add_company(session, "Owner Freight")
+    offerer = await add_company(session, "Carrier Logistics")
+    listing = await add_listing(session, owner.id)
     return listing, offerer
 
 
@@ -98,7 +71,7 @@ async def test_different_companies_can_have_pending_offers_on_one_listing(
     db_session: AsyncSession,
 ) -> None:
     listing, offerer = await _parties(db_session)
-    rival = await _company(db_session, "Rival Transport")
+    rival = await add_company(db_session, "Rival Transport")
     db_session.add_all([_offer(listing, offerer), _offer(listing, rival)])
 
     await db_session.flush()
@@ -110,7 +83,7 @@ async def test_a_listing_can_have_more_than_one_accepted_offer_over_time(
 ) -> None:
     """ACCEPTED is history; after a cancelled booking the listing may accept another offer."""
     listing, offerer = await _parties(db_session)
-    rival = await _company(db_session, "Rival Transport")
+    rival = await add_company(db_session, "Rival Transport")
     db_session.add_all(
         [
             _offer(listing, offerer, status=OfferStatus.ACCEPTED),
