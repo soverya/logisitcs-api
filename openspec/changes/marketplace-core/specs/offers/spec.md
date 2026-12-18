@@ -1,0 +1,135 @@
+# Spec Delta
+
+## Purpose
+
+Lets companies propose a price for a listing and lets the listing owner choose one of them, so a deal exists only when the owner accepts an offer.
+
+## ADDED Requirements
+
+### Requirement: Make an offer
+The system SHALL let a user make an offer on an `OPEN` listing owned by a different company whose last pickup date is today (UTC) or later. A new offer has status `PENDING`.
+
+#### Scenario: Offer on an open listing
+- **WHEN** a user from company B makes an offer on an `OPEN` listing owned by company A
+- **THEN** the offer is created with status `PENDING` for company B
+
+#### Scenario: Own listing
+- **WHEN** a user makes an offer on a listing owned by their own company
+- **THEN** the system rejects the request with a validation error
+
+#### Scenario: Listing not open
+- **WHEN** a user makes an offer on a listing whose status is not `OPEN`
+- **THEN** the system rejects the request with a conflict error
+
+#### Scenario: Listing past its pickup window
+- **WHEN** a user makes an offer on an `OPEN` listing whose last pickup date is before today (UTC)
+- **THEN** the system rejects the request with a conflict error
+
+### Requirement: Offer price
+The system SHALL record each offer's price as an integer amount in euro cents with currency `EUR`. The price MAY be omitted only when the listing has an asking price, and the offer then takes the asking price.
+
+#### Scenario: Offer with its own price
+- **WHEN** a user offers 95000 on a listing asking 100000
+- **THEN** the offer records 95000 `EUR`
+
+#### Scenario: Offer at the asking price
+- **WHEN** a user makes an offer without a price on a listing asking 100000
+- **THEN** the offer records 100000 `EUR`
+
+#### Scenario: No price on an unpriced listing
+- **WHEN** a user makes an offer without a price on a listing that has no asking price
+- **THEN** the system rejects the request with a validation error
+
+#### Scenario: Non-positive price
+- **WHEN** the offered price is zero or negative
+- **THEN** the system rejects the request with a validation error
+
+#### Scenario: Asking price changed later
+- **WHEN** the owner changes or removes the asking price after an offer was made
+- **THEN** the existing offer keeps the price it recorded
+
+### Requirement: One pending offer per company
+The system SHALL allow a company at most one `PENDING` offer per listing.
+
+#### Scenario: Second pending offer
+- **WHEN** a company that already has a `PENDING` offer on a listing makes another offer on it
+- **THEN** the system rejects the request with a conflict error
+
+#### Scenario: Offer again after withdrawing
+- **WHEN** a company withdraws its `PENDING` offer and then makes a new offer on the same listing
+- **THEN** the new offer is created with status `PENDING`
+
+### Requirement: Sealed offers
+The system SHALL show an offer only to the listing owner and to the company that made it, and SHALL NOT reveal to other companies how many offers a listing has.
+
+#### Scenario: Owner sees all offers
+- **WHEN** the listing owner lists offers on their listing
+- **THEN** all offers on it are returned with their prices and statuses
+
+#### Scenario: Offering company sees only its own
+- **WHEN** company B lists its offers
+- **THEN** only offers made by company B are returned
+
+#### Scenario: Another company's offer
+- **WHEN** a user requests an offer made by a company other than their own, on a listing their company does not own
+- **THEN** the system responds as not found
+
+#### Scenario: No offer count for other companies
+- **WHEN** a user who is not from the owning company reads or searches a listing
+- **THEN** the response does not include the number of offers on it
+
+### Requirement: Withdraw an offer
+The system SHALL let the offering company withdraw its own `PENDING` offer.
+
+#### Scenario: Withdraw pending offer
+- **WHEN** the offering company withdraws its `PENDING` offer
+- **THEN** the offer status becomes `WITHDRAWN`
+
+#### Scenario: Withdraw a decided offer
+- **WHEN** the offering company withdraws an offer that is not `PENDING`
+- **THEN** the system rejects the request with a conflict error
+
+### Requirement: Decline an offer
+The system SHALL let the listing owner decline a `PENDING` offer on their listing.
+
+#### Scenario: Decline pending offer
+- **WHEN** the listing owner declines a `PENDING` offer
+- **THEN** the offer status becomes `DECLINED` and the listing stays `OPEN`
+
+### Requirement: Accept an offer
+The system SHALL let the listing owner accept one `PENDING` offer on an `OPEN` listing whose last pickup date is today (UTC) or later, creating the booking and rejecting the listing's other `PENDING` offers in the same step.
+
+#### Scenario: Acceptance
+- **WHEN** the owner of an `OPEN` listing accepts company B's `PENDING` offer
+- **THEN** the offer becomes `ACCEPTED`, the listing becomes `BOOKED`, an `ACTIVE` booking is created for company B at the offer's price, and every other `PENDING` offer on the listing becomes `REJECTED`
+
+#### Scenario: Accept by the offering company
+- **WHEN** the company that made the offer tries to accept it
+- **THEN** the system rejects the request as forbidden
+
+#### Scenario: Listing past its pickup window
+- **WHEN** the owner accepts an offer on a listing whose last pickup date is before today (UTC)
+- **THEN** the system rejects the request with a conflict error, and the offer stays `PENDING` and the listing `OPEN`
+
+#### Scenario: Offer not pending
+- **WHEN** the owner accepts an offer that is not `PENDING`
+- **THEN** the system rejects the request with a conflict error
+
+### Requirement: Exactly one accepted offer
+The system SHALL ensure a listing has at most one accepted offer and one active booking, even when acceptances happen at the same moment.
+
+#### Scenario: Concurrent acceptances
+- **WHEN** two offers on the same `OPEN` listing are accepted simultaneously
+- **THEN** exactly one acceptance succeeds and the other receives a conflict error
+- **AND** the listing has exactly one active booking
+
+### Requirement: Offers when a listing closes or reopens
+The system SHALL reject a listing's `PENDING` offers when its owner cancels it, and SHALL NOT revive `REJECTED` offers when a booking is cancelled.
+
+#### Scenario: Listing cancelled
+- **WHEN** the owner cancels an `OPEN` listing that has `PENDING` offers
+- **THEN** those offers become `REJECTED`
+
+#### Scenario: Booking cancelled
+- **WHEN** a booking is cancelled and its listing returns to `OPEN`
+- **THEN** offers that were `REJECTED` stay `REJECTED`, and companies can make new offers on the listing

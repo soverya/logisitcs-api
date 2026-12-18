@@ -4,11 +4,14 @@ skillsScope: project
 context: |
   Portfolio project: a B2B freight marketplace API. Companies post listings
   (kind CARGO = needs transport, kind CAPACITY = spare truck space) for a route
-  such as Warsaw -> Riga, with load type LTL or FTL, size, and a fixed price.
-  Another company books an open listing at the listed price.
+  such as Warsaw -> Riga, with load type LTL or FTL, size, and an optional
+  asking price. Other companies make sealed offers (at the asking price or their
+  own); the listing owner accepts one, which books the listing. Nothing is
+  booked automatically.
   Stack: Python, FastAPI, PostgreSQL, Docker. Production on AWS. CI on pull
   requests, CD on merge to main (GitHub Actions). Every change ships as one PR.
-  v1 is fixed price only. Offers, negotiation, payments and documents are out of scope.
+  v1 is EUR only. Counter-offers, negotiation threads, payments and documents
+  are out of scope.
 
 rules:
   proposal:

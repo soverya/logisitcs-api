@@ -29,7 +29,7 @@ The system SHALL filter by origin and destination country, and by origin and des
 - **THEN** only listings from Warsaw to Latvia are returned
 
 ### Requirement: Attribute filters
-The system SHALL filter by kind, load type, maximum price in euro cents, minimum and maximum weight in kg, and a date range overlapping the pickup window (inclusive dates).
+The system SHALL filter by kind, load type, maximum asking price in euro cents, minimum and maximum weight in kg, and a date range overlapping the pickup window (inclusive dates).
 
 #### Scenario: Kind and load type
 - **WHEN** a user filters kind `CAPACITY` and load type `LTL`
@@ -41,7 +41,7 @@ The system SHALL filter by kind, load type, maximum price in euro cents, minimum
 
 #### Scenario: Maximum price
 - **WHEN** a user filters maximum price 100000
-- **THEN** only listings priced at or below 100000 euro cents are returned
+- **THEN** only listings with an asking price at or below 100000 euro cents are returned, and listings without an asking price are not returned
 
 #### Scenario: Date overlap
 - **WHEN** a user filters pickup between 10 and 12 June
@@ -52,7 +52,7 @@ The system SHALL filter by kind, load type, maximum price in euro cents, minimum
 - **THEN** the system rejects the request with a validation error
 
 ### Requirement: Sorting and pagination
-The system SHALL sort results by pickup start (default), price, or creation time in a chosen direction, and SHALL paginate with a stable order.
+The system SHALL sort results by pickup start (default), asking price, or creation time in a chosen direction, and SHALL paginate with a stable order.
 
 #### Scenario: Default order and page size
 - **WHEN** a user searches without sort or page parameters
@@ -61,6 +61,10 @@ The system SHALL sort results by pickup start (default), price, or creation time
 #### Scenario: Stable pages
 - **WHEN** two listings share the same sort value
 - **THEN** their relative order is the same on every request, so no listing appears on two pages or is skipped between them
+
+#### Scenario: Unpriced listings sort last
+- **WHEN** results are sorted by asking price in either direction
+- **THEN** listings without an asking price come after all priced listings, and paging through them neither skips nor repeats a listing
 
 #### Scenario: Page size cap
 - **WHEN** a user requests a page size above the maximum of 100

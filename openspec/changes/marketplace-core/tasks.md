@@ -25,6 +25,7 @@
 - [x] 3.2 Create-listing endpoint with validation rules from the spec; verify tests for CARGO, CAPACITY, bad size, unsupported currency, same origin and destination, inverted window, and a window ending before today (using the injected clock)
 - [x] 3.3 Status transition function in `listings/service.py` with the allowed moves; verify a table-driven test covers every allowed and several illegal transitions
 - [x] 3.4 Read, edit and cancel endpoints with company ownership and visibility rules, with edit schemas that exclude `status`; verify tests for 404 on other companies' non-open listings, edit only while `OPEN`, cancel, and that a request cannot set `status`
+- [ ] 3.5 Migration making listing `price_minor` nullable (check `price_minor IS NULL OR price_minor > 0`); create and edit accept a missing or cleared asking price; verify tests for create without price, clearing the price by edit, and reading a listing with no price
 
 ## 4. Listing search
 
@@ -32,19 +33,25 @@
 - [x] 4.2 Route filters (country, city, case-insensitive) and attribute filters (kind, load type, max price, minimum and maximum weight, date overlap); verify one test per filter and for invalid values
 - [x] 4.3 Sorting and cursor pagination with `(sort key, id)` ordering, default page size 20 and maximum 100; verify a test with duplicate sort values shows no skipped or repeated rows across pages, and the page-size cap is enforced
 - [x] 4.4 Add indexes for the common search path and verify with `EXPLAIN` that the default route search uses an index on seeded data
+- [ ] 4.5 Maximum-price filter excludes unpriced listings, and price sort puts unpriced listings last in both directions; verify a paging test over mixed priced and unpriced listings shows no skipped or repeated rows
 
-## 5. Bookings
+## 5. Offers and bookings
 
 - [x] 5.1 Migration and model for `booking` (status `ACTIVE`, `CANCELLED`, `COMPLETED`) with a partial unique index allowing one `ACTIVE` booking per listing; verify the DB rejects a second active booking
-- [ ] 5.2 Book endpoint using the conditional update inside one async transaction; verify tests for success, own listing, non-open listing, listing past its pickup window, and price copied to the booking; also let the booking company read a non-open listing (read-listing is owner-only until the `booking` table exists, see the TODO in `listings/service.py:get_listing`) and add a test for it
-- [ ] 5.3 Concurrency test issuing parallel booking requests for one listing with `asyncio.gather`, each with its own session; verify exactly one succeeds, the others get conflict, and one active booking exists
-- [ ] 5.4 Cancel-booking endpoint for both parties returning the listing to `OPEN`; verify tests for booker, owner and third party (404)
-- [ ] 5.5 Complete endpoint for the owner only; verify tests for owner success and booker forbidden
-- [ ] 5.6 List-my-bookings endpoint with status filter; verify both parties see the booking and unrelated companies do not
+- [ ] 5.2 Migration and model for `offer` (status `PENDING`, `ACCEPTED`, `DECLINED`, `WITHDRAWN`, `REJECTED`; `price_minor`; `currency` constrained to `EUR`) with partial unique indexes for one `PENDING` offer per company per listing and one `ACCEPTED` offer per listing; add a unique `offer_id` to `booking` in a new migration; verify the DB rejects a second pending offer from one company and a second accepted offer
+- [ ] 5.3 Make-offer endpoint; verify tests for success, price defaulting to the asking price, missing price on an unpriced listing (422), own listing (422), non-open listing (409), expired listing at the boundary day (409), and a second pending offer (409)
+- [ ] 5.4 Withdraw (offerer) and decline (owner) endpoints; verify tests for each, conflict on a non-pending offer, and 404 for third parties
+- [ ] 5.5 Offer listing endpoints: the owner lists offers on a listing, a company lists its own offers, with a status filter; verify sealed visibility (404 on others' offers) and that listing and search responses carry no offer count
+- [ ] 5.6 Accept endpoint in one async transaction (conditional listing update, offer accepted, other pending offers rejected, booking inserted at the offer's price); verify tests for success, rejection of the others, offerer forbidden, expired listing 409 with nothing changed, and non-pending offer 409; also let the booking company read the `BOOKED` listing (see the TODO in `listings/service.py:get_listing`) and add a test for it
+- [ ] 5.7 Concurrency test accepting different offers on one listing in parallel with `asyncio.gather`, each with its own session; verify exactly one succeeds, the others get conflict, and there is one accepted offer and one active booking
+- [ ] 5.8 Cancelling a listing rejects its pending offers; verify with a test
+- [ ] 5.9 Cancel-booking endpoint for both parties returning the listing to `OPEN`; verify tests for booker, owner and third party (404), that rejected offers stay rejected, and that a new offer can then be made
+- [ ] 5.10 Complete endpoint for the owner only; verify tests for owner success and booker forbidden
+- [ ] 5.11 List-my-bookings endpoint with status filter; verify both parties see the booking and unrelated companies do not
 
 ## 6. Integration and docs
 
-- [ ] 6.1 End-to-end test of the full flow (register two companies, post, search, book, complete); verify it passes against the Docker Postgres
+- [ ] 6.1 End-to-end test of the full flow (register two companies, post, search, offer, accept, complete); verify it passes against the Docker Postgres
 - [ ] 6.2 Confirm the generated OpenAPI document lists all endpoints and error shape; verify by opening `/docs` and checking the endpoints against the specs
 - [ ] 6.3 Run `openspec validate marketplace-core --strict`; verify it reports no errors
 

@@ -2,36 +2,20 @@
 
 ## Purpose
 
-Lets a company commit to an open listing at its listed price, guaranteeing that a listing is booked by at most one company and that both parties can follow the booking through to completion or cancellation.
+Records the deal formed when a listing owner accepts an offer, and lets both companies follow it through to completion or cancellation.
 
 ## ADDED Requirements
 
-### Requirement: Book an open listing
-The system SHALL let a user book an `OPEN` listing owned by a different company, at the listing's price at the time of booking.
+### Requirement: Booking records the accepted offer
+The system SHALL create a booking only by accepting an offer. The booking SHALL record the offering company as the booking company, and the accepted offer's price and currency.
 
-#### Scenario: Successful booking
-- **WHEN** a user from company B books an `OPEN` listing owned by company A
-- **THEN** a booking with status `ACTIVE` is created for company B, the listing status becomes `BOOKED`, and the booking records the price and currency
+#### Scenario: Price from the offer
+- **WHEN** the owner of a listing asking 100000 accepts an offer of 95000
+- **THEN** the booking records 95000 `EUR` and the booking company is the company that made the offer
 
-#### Scenario: Own listing
-- **WHEN** a user books a listing owned by their own company
-- **THEN** the system rejects the request with a validation error
-
-#### Scenario: Listing not open
-- **WHEN** a user books a listing whose status is not `OPEN`
-- **THEN** the system rejects the request with a conflict error
-
-#### Scenario: Listing past its pickup window
-- **WHEN** a user books an `OPEN` listing whose last pickup date is before today (UTC)
-- **THEN** the system rejects the request with a conflict error and the listing stays `OPEN`
-
-### Requirement: Exactly one winner
-The system SHALL ensure a listing has at most one active booking even when several companies book it at the same moment.
-
-#### Scenario: Concurrent bookings
-- **WHEN** two companies book the same `OPEN` listing simultaneously
-- **THEN** exactly one booking succeeds and the other receives a conflict error
-- **AND** the listing has exactly one active booking
+#### Scenario: Only one active booking
+- **WHEN** a listing already has an `ACTIVE` booking
+- **THEN** no second `ACTIVE` booking can exist for that listing
 
 ### Requirement: Cancel booking
 The system SHALL let either company party to a `BOOKED` listing cancel its booking, returning the listing to `OPEN`.
