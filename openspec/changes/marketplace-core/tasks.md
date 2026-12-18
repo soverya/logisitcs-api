@@ -35,7 +35,7 @@
 
 ## 5. Bookings
 
-- [ ] 5.1 Migration and model for `booking` (status `ACTIVE`, `CANCELLED`, `COMPLETED`) with a partial unique index allowing one `ACTIVE` booking per listing; verify the DB rejects a second active booking
+- [x] 5.1 Migration and model for `booking` (status `ACTIVE`, `CANCELLED`, `COMPLETED`) with a partial unique index allowing one `ACTIVE` booking per listing; verify the DB rejects a second active booking
 - [ ] 5.2 Book endpoint using the conditional update inside one async transaction; verify tests for success, own listing, non-open listing, listing past its pickup window, and price copied to the booking; also let the booking company read a non-open listing (read-listing is owner-only until the `booking` table exists, see the TODO in `listings/service.py:get_listing`) and add a test for it
 - [ ] 5.3 Concurrency test issuing parallel booking requests for one listing with `asyncio.gather`, each with its own session; verify exactly one succeeds, the others get conflict, and one active booking exists
 - [ ] 5.4 Cancel-booking endpoint for both parties returning the listing to `OPEN`; verify tests for booker, owner and third party (404)
