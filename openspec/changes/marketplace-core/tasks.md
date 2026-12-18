@@ -38,7 +38,7 @@
 ## 5. Offers and bookings
 
 - [x] 5.1 Migration and model for `booking` (status `ACTIVE`, `CANCELLED`, `COMPLETED`) with a partial unique index allowing one `ACTIVE` booking per listing; verify the DB rejects a second active booking
-- [ ] 5.2 Migration and model for `offer` (status `PENDING`, `ACCEPTED`, `DECLINED`, `WITHDRAWN`, `REJECTED`; `price_minor`; `currency` constrained to `EUR`) with a partial unique index for one `PENDING` offer per company per listing; add a unique, required `offer_id` to `booking` in a new migration; verify the DB rejects a second pending offer from one company and a second booking for one offer
+- [x] 5.2 Migration and model for `offer` (status `PENDING`, `ACCEPTED`, `DECLINED`, `WITHDRAWN`, `REJECTED`; `price_minor`; `currency` constrained to `EUR`) with a partial unique index for one `PENDING` offer per company per listing; add a unique, required `offer_id` to `booking` in a new migration; verify the DB rejects a second pending offer from one company and a second booking for one offer
 - [ ] 5.3 Make-offer endpoint; verify tests for success, price defaulting to the asking price, missing price on an unpriced listing (422), own listing (422), non-open listing (409), expired listing at the boundary day (409), and a second pending offer (409)
 - [ ] 5.4 Withdraw (offerer) and decline (owner) endpoints; verify tests for each, conflict on a non-pending offer, and 404 for third parties
 - [ ] 5.5 Offer listing endpoints: the owner lists offers on a listing, a company lists its own offers, with a status filter; verify sealed visibility (404 on others' offers) and that listing and search responses carry no offer count

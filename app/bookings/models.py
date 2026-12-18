@@ -48,9 +48,14 @@ class Booking(Base):
     booker_company_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("companies.id", ondelete="CASCADE"), index=True
     )
+    # The accepted offer this deal came from. Unique: one offer forms at most one booking,
+    # even after that booking is cancelled.
+    offer_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("offers.id", ondelete="CASCADE"), unique=True
+    )
     status: Mapped[str] = mapped_column(String(16), default=BookingStatus.ACTIVE.value)
 
-    # Copied from the listing at booking time, so later listing edits cannot change it.
+    # Copied from the accepted offer, so the deal keeps its price whatever happens later.
     price_minor: Mapped[int] = mapped_column(BigInteger)
     currency: Mapped[str] = mapped_column(CHAR(3))
 
