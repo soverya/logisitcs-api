@@ -33,7 +33,7 @@
 - [x] 4.2 Route filters (country, city, case-insensitive) and attribute filters (kind, load type, max price, minimum and maximum weight, date overlap); verify one test per filter and for invalid values
 - [x] 4.3 Sorting and cursor pagination with `(sort key, id)` ordering, default page size 20 and maximum 100; verify a test with duplicate sort values shows no skipped or repeated rows across pages, and the page-size cap is enforced
 - [x] 4.4 Add indexes for the common search path and verify with `EXPLAIN` that the default route search uses an index on seeded data
-- [ ] 4.5 Maximum-price filter excludes unpriced listings, and price sort puts unpriced listings last in both directions; verify a paging test over mixed priced and unpriced listings shows no skipped or repeated rows
+- [x] 4.5 Maximum-price filter excludes unpriced listings, and price sort puts unpriced listings last in both directions; verify a paging test over mixed priced and unpriced listings shows no skipped or repeated rows
 
 ## 5. Offers and bookings
 

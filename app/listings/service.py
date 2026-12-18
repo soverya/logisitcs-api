@@ -3,19 +3,21 @@ from datetime import date
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import func, literal, select, tuple_
+from sqlalchemy import ColumnElement, func, literal, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, NotFound, ValidationFailed
 from app.listings.cursor import Cursor, InvalidCursor, decode_cursor, encode_cursor
 from app.listings.models import Listing, ListingStatus
 from app.listings.schemas import (
+    MAX_PRICE_MINOR,
     ListingCreate,
     ListingFields,
     ListingOut,
     ListingSearchParams,
     ListingUpdate,
     SortDirection,
+    SortField,
 )
 
 # The listing lifecycle from the listings spec. Anything not listed is illegal.
@@ -191,6 +193,21 @@ def _invalid_cursor() -> ValidationFailed:
     )
 
 
+def _unpriced_key(direction: SortDirection) -> int:
+    """The price a listing without an asking price sorts as, so it comes last either way:
+    above every allowed price when ascending, below every allowed price (all are > 0) when
+    descending. A real value instead of NULL keeps the (key, id) cursor comparison exact;
+    a comparison with NULL is never true and would silently drop rows."""
+    return MAX_PRICE_MINOR + 1 if direction is SortDirection.ASC else 0
+
+
+def _sort_expression(params: ListingSearchParams) -> ColumnElement[Any]:
+    column = getattr(Listing, params.sort.value)
+    if params.sort is SortField.PRICE_MINOR:
+        return func.coalesce(column, _unpriced_key(params.direction))
+    return column
+
+
 async def search_listings(
     session: AsyncSession, *, today: date, params: ListingSearchParams
 ) -> tuple[list[Listing], str | None]:
@@ -219,6 +236,7 @@ async def search_listings(
     if params.load_type is not None:
         query = query.where(Listing.load_type == params.load_type.value)
     if params.max_price_minor is not None:
+        # NULL <= x is not true, so listings without an asking price are left out.
         query = query.where(Listing.price_minor <= params.max_price_minor)
     if params.min_weight_kg is not None:
         query = query.where(Listing.weight_kg >= params.min_weight_kg)
@@ -230,7 +248,7 @@ async def search_listings(
     if params.date_from is not None:
         query = query.where(Listing.pickup_to >= params.date_from)
 
-    sort_column = getattr(Listing, params.sort.value)
+    sort_column = _sort_expression(params)
     descending = params.direction is SortDirection.DESC
     if params.cursor is not None:
         try:
@@ -249,11 +267,14 @@ async def search_listings(
     next_cursor = None
     if len(rows) > params.limit:
         last = page[-1]
+        key = getattr(last, params.sort.value)
+        if key is None:  # only an unpriced listing in a price sort; use what the DB sorted on
+            key = _unpriced_key(params.direction)
         next_cursor = encode_cursor(
             Cursor(
                 sort=params.sort,
                 direction=params.direction,
-                key=getattr(last, params.sort.value),
+                key=key,
                 id=last.id,
             )
         )

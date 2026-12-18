@@ -196,6 +196,14 @@ async def test_max_price_is_inclusive(client, headers, poster) -> None:
     assert set(await search(client, headers, max_price_minor=100000)) == {cheap, exact}
 
 
+async def test_max_price_excludes_unpriced_listings(client, headers, poster) -> None:
+    priced = await post_listing(client, poster, price_minor=90000)
+    unpriced = await post_listing(client, poster, price_minor=None)
+
+    assert set(await search(client, headers, max_price_minor=100000)) == {priced}
+    assert unpriced in await search(client, headers)  # still found without the filter
+
+
 async def test_weight_range_is_inclusive_for_cargo_and_capacity(client, headers, poster) -> None:
     low = await post_listing(client, poster, weight_kg=500, kind="CARGO")
     high = await post_listing(client, poster, weight_kg=1500, kind="CAPACITY")

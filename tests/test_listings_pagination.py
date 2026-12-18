@@ -141,6 +141,38 @@ async def test_duplicate_sort_values_do_not_skip_or_repeat_rows_across_pages(
         assert ids == sorted(ids, reverse=direction == "desc")
 
 
+@pytest.mark.parametrize("direction", ["asc", "desc"])
+async def test_unpriced_listings_sort_last(client, headers, poster, direction) -> None:
+    for price in [300, None, 100, None, 200]:
+        await post_listing(client, poster, price_minor=price)
+
+    items = (await get_page(client, headers, sort="price_minor", direction=direction))["items"]
+
+    priced = [100, 200, 300] if direction == "asc" else [300, 200, 100]
+    assert [item["price_minor"] for item in items] == [*priced, None, None]
+
+
+@pytest.mark.parametrize("direction", ["asc", "desc"])
+async def test_paging_over_mixed_priced_and_unpriced_listings(
+    client, headers, poster, direction
+) -> None:
+    # limit=2 puts page boundaries inside the priced group, across the priced/unpriced
+    # border, and inside the unpriced group.
+    created = [
+        await post_listing(client, poster, price_minor=price)
+        for price in [500, None, 100, None, 500, None, 300]
+    ]
+
+    by_price = {"sort": "price_minor", "direction": direction}
+    everything = (await get_page(client, headers, **by_price))["items"]
+    ids, pages = await collect_all(client, headers, **by_price, limit=2)
+
+    assert pages == 4
+    assert len(ids) == len(set(ids)), "a listing appeared on two pages"
+    assert set(ids) == set(created), "a listing was skipped"
+    assert ids == [item["id"] for item in everything]
+
+
 async def test_filters_apply_on_every_page(client, headers, poster) -> None:
     wanted = [await post_listing(client, poster, kind="CAPACITY") for _ in range(5)]
     for _ in range(4):
