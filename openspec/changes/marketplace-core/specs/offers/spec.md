@@ -115,8 +115,8 @@ The system SHALL let the listing owner accept one `PENDING` offer on an `OPEN` l
 - **WHEN** the owner accepts an offer that is not `PENDING`
 - **THEN** the system rejects the request with a conflict error
 
-### Requirement: Exactly one accepted offer
-The system SHALL ensure a listing has at most one accepted offer and one active booking, even when acceptances happen at the same moment.
+### Requirement: Exactly one winning offer
+The system SHALL ensure a listing has at most one active booking and that each offer forms at most one booking, even when acceptances happen at the same moment. An `ACCEPTED` offer records that the offer formed a deal; the booking carries the deal's current state, so a listing whose booking was cancelled can accept another offer.
 
 #### Scenario: Concurrent acceptances
 - **WHEN** two offers on the same `OPEN` listing are accepted simultaneously
