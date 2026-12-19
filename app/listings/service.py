@@ -45,6 +45,22 @@ def transition_status(listing: Listing, target: ListingStatus) -> None:
     listing.status = target.value
 
 
+async def move_listing(
+    session: AsyncSession, *, listing_id: uuid.UUID, target: ListingStatus
+) -> None:
+    """Lock the listing row (SELECT ... FOR UPDATE) and move it to `target`, or raise Conflict.
+    For callers that already checked who may act on the listing. It does not commit."""
+    listing = (
+        await session.execute(
+            select(Listing)
+            .where(Listing.id == listing_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    transition_status(listing, target)
+
+
 async def claim_for_booking(session: AsyncSession, *, listing_id: uuid.UUID, today: date) -> None:
     """Move a listing from OPEN to BOOKED if it is still bookable, or raise Conflict.
 

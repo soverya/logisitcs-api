@@ -12,6 +12,7 @@ from app.listings.models import Listing
 
 LISTINGS = "/api/v1/listings"
 OFFERS = "/api/v1/offers"
+BOOKINGS = "/api/v1/bookings"
 # "Today" for every test that uses the fixed_today fixture (see conftest).
 TODAY = date(2026, 12, 15)
 

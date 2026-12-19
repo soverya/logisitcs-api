@@ -2,11 +2,11 @@ import uuid
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import select
 
 from app.bookings.models import Booking
 from app.offers.models import Offer
-from tests.helpers import LISTINGS, OFFERS, TODAY, force_listing, post_listing, post_offer
+from tests.helpers import BOOKINGS, LISTINGS, OFFERS, TODAY, force_listing, post_listing, post_offer
 
 pytestmark = pytest.mark.usefixtures("fixed_today")
 
@@ -174,13 +174,11 @@ async def test_losing_company_cannot_read_the_booked_listing(
 
 
 async def test_former_booker_cannot_read_a_listing_rebooked_by_another_company(
-    client, db_session, owner, carrier, rival, listing_id
+    client, owner, carrier, rival, listing_id
 ) -> None:
     first = await post_offer(client, carrier, listing_id)
-    await client.post(f"{OFFERS}/{first}/accept", headers=owner)
-    # Cancel the booking directly until the cancel-booking endpoint exists (task 5.9).
-    await db_session.execute(update(Booking).values(status="CANCELLED"))
-    await force_listing(db_session, listing_id, status="OPEN")
+    booking = (await client.post(f"{OFFERS}/{first}/accept", headers=owner)).json()
+    await client.post(f"{BOOKINGS}/{booking['id']}/cancel", headers=carrier)
     second = await post_offer(client, rival, listing_id)
     accepted = await client.post(f"{OFFERS}/{second}/accept", headers=owner)
     assert accepted.status_code == 201, accepted.text

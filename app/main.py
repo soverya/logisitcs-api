@@ -5,6 +5,7 @@ from fastapi import FastAPI
 
 from app.accounts.router import me_router
 from app.accounts.router import router as accounts_router
+from app.bookings.router import router as bookings_router
 from app.core import health
 from app.core.errors import install_error_handlers
 from app.core.session import create_engine_and_sessions
@@ -32,4 +33,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(me_router, prefix=API_PREFIX)
     app.include_router(listings_router, prefix=API_PREFIX)
     app.include_router(offers_router, prefix=API_PREFIX)
+    app.include_router(bookings_router, prefix=API_PREFIX)
     return app

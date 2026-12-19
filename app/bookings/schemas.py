@@ -28,3 +28,7 @@ class BookingOut(BaseModel):
             currency=booking.currency,
             created_at=booking.created_at,
         )
+
+
+class BookingList(BaseModel):
+    items: list[BookingOut]
