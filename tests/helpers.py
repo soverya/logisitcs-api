@@ -40,6 +40,10 @@ async def post_listing(client: AsyncClient, headers: dict[str, str], **overrides
     return response.json()["id"]
 
 
+def offers_url(listing_id: str) -> str:
+    return f"{LISTINGS}/{listing_id}/offers"
+
+
 def error_fields(response: Response) -> list[str]:
     """The `field` of every detail in an error response."""
     return [d["field"] for d in response.json()["error"]["details"]]
