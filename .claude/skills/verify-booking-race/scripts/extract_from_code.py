@@ -4,7 +4,8 @@
 - OneActiveBookingIndex: whether app.bookings.models.Booking declares the partial unique index
   uq_bookings_one_active_per_listing (status = 'ACTIVE').
 
-Run from the repo root: uv run --frozen python .claude/skills/verify-booking-race/scripts/extract_from_code.py <out>
+Run from the repo root:
+    uv run --frozen python .claude/skills/verify-booking-race/scripts/extract_from_code.py <out>
 """
 
 import sys
