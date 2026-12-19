@@ -6,9 +6,10 @@ from app.accounts.dependencies import CurrentIdentityDep
 from app.bookings import service
 from app.bookings.models import BookingStatus
 from app.bookings.schemas import BookingList, BookingOut
+from app.core.errors import error_responses
 from app.core.session import SessionDep
 
-router = APIRouter(prefix="/bookings", tags=["bookings"])
+router = APIRouter(prefix="/bookings", tags=["bookings"], responses=error_responses(401, 422))
 
 
 @router.get("")
@@ -22,7 +23,7 @@ async def list_my_bookings(
     return BookingList(items=[BookingOut.from_model(booking) for booking in bookings])
 
 
-@router.post("/{booking_id}/cancel")
+@router.post("/{booking_id}/cancel", responses=error_responses(404, 409))
 async def cancel_booking(
     booking_id: uuid.UUID, identity: CurrentIdentityDep, session: SessionDep
 ) -> BookingOut:
@@ -33,7 +34,7 @@ async def cancel_booking(
     return BookingOut.from_model(booking)
 
 
-@router.post("/{booking_id}/complete")
+@router.post("/{booking_id}/complete", responses=error_responses(403, 404, 409))
 async def complete_booking(
     booking_id: uuid.UUID, identity: CurrentIdentityDep, session: SessionDep
 ) -> BookingOut:

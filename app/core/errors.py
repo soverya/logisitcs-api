@@ -3,7 +3,42 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+
+class ErrorDetail(BaseModel):
+    field: str
+    location: str
+    message: str
+
+
+class ErrorBody(BaseModel):
+    code: str
+    message: str
+    details: list[ErrorDetail]
+
+
+class ErrorResponse(BaseModel):
+    """The body of every error response. Used only to document the shape in OpenAPI."""
+
+    error: ErrorBody
+
+
+_DESCRIPTIONS = {
+    401: "Missing, invalid or expired access token, or wrong credentials.",
+    403: "The company may not perform this action.",
+    404: "Not found, or not visible to your company.",
+    409: "The resource is not in a state that allows this action.",
+    422: "The request is invalid; `details` names each invalid field.",
+}
+
+
+def error_responses(*status_codes: int) -> dict[int | str, dict[str, Any]]:
+    """OpenAPI `responses` for the given error statuses, all with the ErrorResponse shape."""
+    return {
+        code: {"model": ErrorResponse, "description": _DESCRIPTIONS[code]} for code in status_codes
+    }
 
 
 class AppError(Exception):

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Query, status
 
 from app.accounts.dependencies import CurrentIdentityDep
 from app.core.clock import TodayDep
+from app.core.errors import error_responses
 from app.core.session import SessionDep
 from app.listings import service
 from app.listings.schemas import (
@@ -15,7 +16,7 @@ from app.listings.schemas import (
     ListingUpdate,
 )
 
-router = APIRouter(prefix="/listings", tags=["listings"])
+router = APIRouter(prefix="/listings", tags=["listings"], responses=error_responses(401, 422))
 
 # POST /listings/{listing_id}/cancel lives in app/offers/router.py: cancelling rejects the
 # listing's offers, and listings must not depend on offers (design decision 2).
@@ -44,7 +45,7 @@ async def search_listings(
     )
 
 
-@router.get("/{listing_id}")
+@router.get("/{listing_id}", responses=error_responses(404))
 async def read_listing(
     listing_id: uuid.UUID, identity: CurrentIdentityDep, session: SessionDep
 ) -> ListingOut:
@@ -54,7 +55,7 @@ async def read_listing(
     return ListingOut.from_model(listing)
 
 
-@router.patch("/{listing_id}")
+@router.patch("/{listing_id}", responses=error_responses(404, 409))
 async def edit_listing(
     listing_id: uuid.UUID,
     data: ListingUpdate,
