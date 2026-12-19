@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Model-check the booking race (model/BookingRace.tla) with TLC.
 #
-#   check.sh            run both configurations and compare with the recorded expectations
-#   check.sh design     make-offer reads the listing without a lock (what design.md says today)
-#   check.sh locked     make-offer reads the listing with SELECT ... FOR SHARE
+#   check.sh            run the design configuration and compare with its expectation
+#   check.sh design     the code: make-offer reads the listing with SELECT ... FOR SHARE
 #   check.sh mutants    run deliberate breaks; each must be caught (proves the check can fail)
 #   OFFERS=3 check.sh   use three offers instead of two (slower)
 #
@@ -22,11 +21,10 @@ JAVA_IMAGE="eclipse-temurin@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba8
 OFFERS="${OFFERS:-2}"
 
 # Expected result per configuration: "pass", or the name of the property that is violated.
-# design: KNOWN FINDING F1 (see SKILL.md). Change it only when the code or design changes.
+# Change it only when the code or design changes.
 expect() {
   case "$1" in
-    design) echo PendingOnlyWhileOpen ;;
-    locked) echo pass ;;
+    design) echo pass ;;
     mutant-*) echo violated ;;   # any violation: the break was caught
   esac
 }
@@ -101,16 +99,15 @@ main() {
   prepare
   local configs=()
   case "$which" in
-    all) configs=(design locked) ;;
-    design|locked) configs=("$which") ;;
-    mutants) configs=(mutant-no-reject-on-cancel mutant-accept-no-listing-lock) ;;
-    *) sed -n '2,10p' "$0"; exit 2 ;;
+    all|design) configs=(design) ;;
+    mutants) configs=(mutant-make-offer-no-lock mutant-no-reject-on-cancel mutant-accept-no-listing-lock) ;;
+    *) sed -n '2,9p' "$0"; exit 2 ;;
   esac
   for c in "${configs[@]}"; do
     local got
     case "$c" in
-      design) got="$(run design FALSE none)" ;;
-      locked) got="$(run locked TRUE none)" ;;
+      design) got="$(run design TRUE none)" ;;
+      mutant-make-offer-no-lock) got="$(run "$c" FALSE none)" ;;
       mutant-no-reject-on-cancel) got="$(run "$c" TRUE no_reject_on_cancel)" ;;
       mutant-accept-no-listing-lock) got="$(run "$c" TRUE accept_no_listing_lock)" ;;
     esac

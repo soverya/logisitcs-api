@@ -1,6 +1,6 @@
 ---
 name: verify-booking-race
-description: Model-check (TLA+/TLC) the listing / offer / booking lifecycle in logistics-api under concurrent requests. It covers exactly one winning offer, one ACTIVE booking per listing, no PENDING offer on a listing that is not OPEN, and REJECTED being final. Use before and after any change to listing status transitions, cancel_listing, or the offer and booking endpoints (tasks 5.3–5.11), and whenever a change touches locking or the bookings/offers unique indexes.
+description: Model-check (TLA+/TLC) the listing / offer / booking lifecycle in logistics-api under concurrent requests. It covers exactly one winning offer, one ACTIVE booking per listing, no PENDING offer on a listing that is not OPEN, and REJECTED being final. Use before and after any change to listing status transitions, cancel_listing, or the offer and booking endpoints, and whenever a change touches locking or the bookings/offers unique indexes.
 ---
 
 # Verify the booking race
@@ -15,9 +15,9 @@ Tests check the interleavings someone wrote down. This check explores every inte
 ## Run it
 
 ```bash
-.claude/skills/verify-booking-race/scripts/check.sh            # design + locked, ~10 s
+.claude/skills/verify-booking-race/scripts/check.sh            # design (the code), ~10 s
 .claude/skills/verify-booking-race/scripts/check.sh mutants    # deliberate breaks; each must be caught
-OFFERS=3 .claude/skills/verify-booking-race/scripts/check.sh locked   # wider bound, ~6 min
+OFFERS=3 .claude/skills/verify-booking-race/scripts/check.sh design   # wider bound, ~6 min
 ```
 
 Needs Docker and `uv`. TLC v1.8.0 (`tools/tla2tools.jar`, sha256-pinned, downloaded on first run, gitignored) runs inside `eclipse-temurin:21-jre` pinned by digest. No local Java is needed. Exit `0` means every result matched the expectation recorded in `expect()` in `scripts/check.sh`. Full TLC output, with counterexample traces, goes to `.verify/booking-race/<config>.out`.
@@ -30,23 +30,21 @@ Each run first regenerates `FromCode.tla` from the real code with `scripts/extra
 
 | Config | What it assumes | Expected |
 |---|---|---|
-| `design` | Make-offer reads the listing with a plain `SELECT` (nothing in design.md or the specs asks for a lock) | `PendingOnlyWhileOpen` violated: **known finding F1** |
-| `locked` | Make-offer reads the listing with `SELECT … FOR SHARE` (`with_for_update(read=True)`) and holds it until commit | pass |
-| `mutant-no-reject-on-cancel` | `locked`, but cancelling a listing does not reject PENDING offers (drops task 5.8) | any violation |
-| `mutant-accept-no-listing-lock` | `locked`, but accept writes `BOOKED` without the conditional, row-locking `UPDATE … WHERE status='OPEN'` | any violation |
+| `design` | The code and design.md decision 4: make-offer reads the listing with `SELECT … FOR SHARE` (`with_for_update(read=True)`) and holds it until commit | pass |
+| `mutant-make-offer-no-lock` | `design`, but make-offer reads the listing with a plain `SELECT` (finding F1) | any violation |
+| `mutant-no-reject-on-cancel` | `design`, but cancelling a listing does not reject PENDING offers (drops task 5.8) | any violation |
+| `mutant-accept-no-listing-lock` | `design`, but accept writes `BOOKED` without the conditional, row-locking `UPDATE … WHERE status='OPEN'` | any violation |
 
-Once make-offer exists (task 5.3), the config that matches the code is the one that counts. If the code takes the lock, `locked` is the truth and `design` is history. Then set `design`'s expectation to `pass`, or remove that config.
+## Finding F1 (fixed): an offer could stay PENDING on a closed listing
 
-## Known finding F1: an offer can stay PENDING on a closed listing
-
-When make-offer reads the listing without a lock, these steps are possible:
+Fixed in task 5.3 (`0eb127d`); `mutant-make-offer-no-lock` keeps it as a regression check. When make-offer reads the listing without a lock, these steps are possible:
 
 1. Company B's make-offer reads the listing: `OPEN`. It inserts its offer (not committed yet).
 2. The owner cancels the listing. `cancel_listing` locks the row, moves it to `CANCELLED`, and rejects the `PENDING` offers it can see. B's uncommitted offer is not visible, so it is not rejected.
 3. B's make-offer commits. Then the cancel commits.
 4. Result: B's offer is `PENDING` on a `CANCELLED` listing. The same race against accept leaves a `PENDING` offer on a `BOOKED` listing. After that booking is cancelled, the stale offer can be accepted, even though accept was supposed to reject it.
 
-Fix (proven by `locked`): in make-offer, read the listing with `FOR SHARE` (or `FOR UPDATE`) and keep the lock until the offer insert commits. Accept and cancel then wait for it, and their reject step sees the new offer. This is a finding about the design. It is not fixed here, because no product code was changed.
+Fix (proven by `design`): make-offer reads the listing with `FOR SHARE` and keeps the lock until the offer insert commits. Accept and cancel then wait for it, and their reject step sees the new offer.
 
 ## Coverage (what each part of the model stands for)
 
@@ -54,14 +52,14 @@ Fix (proven by `locked`): in make-offer, read the listing with `FOR SHARE` (or `
 |---|---|---|
 | `AllowedTransitions` | `app/listings/service.py` `_ALLOWED_TRANSITIONS`, `transition_status` | code, generated |
 | `OneActiveBookingIndex`, `AcceptInsertBooking` unique check | `app/bookings/models.py` `uq_bookings_one_active_per_listing` | code, generated |
-| `CancelListingStart` | `app/listings/service.py` `cancel_listing` → `_get_owned_listing_for_update` (`SELECT … FOR UPDATE`) → `transition_status` | code |
-| `CancelListingReject` | task 5.8; specs/offers "Offers when a listing closes or reopens" | design only |
-| `MakeStart`, `MakeInsert` | task 5.3; specs/offers "Make an offer" | design only |
-| `AcceptStart` … `AcceptInsertBooking` | task 5.6; design.md decision 4 (conditional updates in one transaction) | design only |
-| `WithdrawStart` (also stands for decline) | task 5.4 | design only |
+| `CancelListingStart` | `app/offers/service.py` `cancel_listing` → `app/listings/service.py` `cancel_listing` → `_get_owned_listing_for_update` (`SELECT … FOR UPDATE`) → `transition_status` | code |
+| `CancelListingReject` | `app/offers/service.py` `cancel_listing` → `_reject_pending_offers` | code |
+| `MakeStart`, `MakeInsert` | `app/offers/service.py` `make_offer` (`SELECT … FOR SHARE`, then insert) | code |
+| `AcceptStart` … `AcceptInsertBooking` | `app/offers/service.py` `accept_offer` → `claim_for_booking`, conditional offer `UPDATE`, `_reject_pending_offers`, booking insert. The model's `keep` set stands for the transaction seeing its own `ACCEPTED` write | code |
+| `WithdrawStart` (also stands for decline) | `app/offers/service.py` `withdraw_offer` / `decline_offer` → `_get_visible_offer(lock=True)` (`FOR UPDATE OF offers`) → `_close_pending_offer` | code |
 | `CancelBookingStart`, `CompleteStart`, `MoveListing` | tasks 5.9, 5.10; specs/bookings | design only |
 
-**Sync commit: `cfb37a9`.** At this commit, the model was confirmed to describe the code rows above. Move it forward only after you confirm, by reading the code, that the model still describes every row at the new commit. When a "design only" row gets real code, open it, check that each model step is one SQL statement in the same order with the same `WHERE` and locks, and change the row's status to code.
+**Sync commit: the commit that ticks task 5.7 in `openspec/changes/marketplace-core/tasks.md`** (`git log -S "[x] 5.7" -- openspec/changes/marketplace-core/tasks.md`). At this commit, the model was confirmed to describe the code rows above. Move it forward only after you confirm, by reading the code, that the model still describes every row at the new commit. When a "design only" row gets real code, open it, check that each model step is one SQL statement in the same order with the same `WHERE` and locks, and change the row's status to code.
 
 To see whether a change touches the verified code: `git diff <sync-commit> -- app/listings/service.py app/bookings/ app/offers/ migrations/`. Any diff in the functions named above means re-run the check and re-read the coverage table.
 
@@ -86,4 +84,4 @@ Run `/pstack:statechart` on the failing `.out` and walk the counterexample again
 - Who may call what (auth, ownership, 403/404). Prices and the offer price copy. Edits (`update_listing` locks the row but never changes status).
 - More than one listing. More than 2 offers by default (3 with `OFFERS=3`). Each request kind runs at most once per offer.
 - Liveness (that a request eventually finishes). Only safety properties and deadlock freedom are checked.
-- A pass covers this model at this bound, not the running system. The concurrent-accept test planned in task 5.7 is still needed.
+- A pass covers this model at this bound, not the running system. `tests/test_offers_race.py` races the real endpoints against PostgreSQL.

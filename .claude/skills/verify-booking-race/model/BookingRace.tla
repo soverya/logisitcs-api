@@ -118,16 +118,17 @@ MakeInsert(p) ==
     /\ UNCHANGED <<lst, off, bk, wL, wB, slock, outcome>>
 
 (* Accept an offer (design.md decision 4; task 5.6).                       *)
-(* 0. Read the offer: it must be PENDING.                                  *)
+(* 0. Read the offer: it must exist (committed). Its status is checked    *)
+(*    only by the conditional UPDATE in step 2, as in accept_offer.        *)
 (* 1. UPDATE listings SET status='BOOKED' WHERE id=:l AND status='OPEN'.   *)
 (* 2. UPDATE offers SET status='ACCEPTED' WHERE id=:o AND status='PENDING'.*)
 (* 3. Reject the listing's other PENDING offers.                           *)
 (* 4. INSERT the ACTIVE booking (unique index: one ACTIVE per listing).    *)
 AcceptStart(p) ==
     /\ pc[p] = "start" /\ Kind(p) = "accept"
-    /\ IF off[Of(p)] = "PENDING"
+    /\ IF off[Of(p)] # None
          THEN Goto(p, "bookListing") /\ UNCHANGED <<lst, off, bk, wL, wO, wB, xlock, slock, outcome>>
-         ELSE Finish(p, "conflict")
+         ELSE Finish(p, "conflict")   \* not found: the offer is not committed
 
 AcceptBookListing(p) ==
     /\ pc[p] = "bookListing"
