@@ -94,3 +94,34 @@ async def test_unknown_offer_is_not_found(client, carrier, action) -> None:
     response = await client.post(f"{OFFERS}/{uuid.uuid4()}/{action}", headers=carrier)
 
     assert response.status_code == 404
+
+
+# --- cancelling the listing -----------------------------------------------------------------
+
+
+async def test_cancelling_a_listing_rejects_its_pending_offers(
+    client, owner, carrier, rival, listing_id, offer_id
+) -> None:
+    rival_offer = await post_offer(client, rival, listing_id)
+    await client.post(f"{OFFERS}/{rival_offer}/decline", headers=owner)
+    pending_again = await post_offer(client, rival, listing_id, price_minor=90000)
+
+    response = await client.post(f"{LISTINGS}/{listing_id}/cancel", headers=owner)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "CANCELLED"
+    statuses = {
+        offer["id"]: offer["status"]
+        for offer in (await client.get(offers_url(listing_id), headers=owner)).json()["items"]
+    }
+    assert statuses == {offer_id: "REJECTED", rival_offer: "DECLINED", pending_again: "REJECTED"}
+
+
+async def test_a_refused_cancel_leaves_offers_pending(
+    client, carrier, listing_id, offer_id
+) -> None:
+    response = await client.post(f"{LISTINGS}/{listing_id}/cancel", headers=carrier)
+
+    assert response.status_code == 404
+    offer = await client.get(f"{OFFERS}/{offer_id}", headers=carrier)
+    assert offer.json()["status"] == "PENDING"

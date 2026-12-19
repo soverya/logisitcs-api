@@ -45,7 +45,7 @@
 - [x] 5.5 Offer listing endpoints: the owner lists offers on a listing, a company lists its own offers, with a status filter; verify sealed visibility (404 on others' offers) and that listing and search responses carry no offer count
 - [x] 5.6 Accept endpoint in one async transaction (conditional listing update, offer accepted, other pending offers rejected, booking inserted at the offer's price); verify tests for success, rejection of the others, offerer forbidden, expired listing 409 with nothing changed, and non-pending offer 409; also let the booking company read the `BOOKED` listing (see the TODO in `listings/service.py:get_listing`) and add a test for it
 - [ ] 5.7 Concurrency test accepting different offers on one listing in parallel with `asyncio.gather`, each with its own session; verify exactly one succeeds, the others get conflict, and the listing has one accepted offer and one active booking; also race make-offer against accept and against cancel-listing, and verify no `PENDING` offer remains on a `BOOKED` or `CANCELLED` listing; verify `.claude/skills/verify-booking-race/scripts/check.sh` passes with its `design` expectation updated to match the code
-- [ ] 5.8 Cancelling a listing rejects its pending offers; verify with a test
+- [x] 5.8 Cancelling a listing rejects its pending offers; verify with a test
 - [ ] 5.9 Cancel-booking endpoint for both parties returning the listing to `OPEN`; verify tests for booker, owner and third party (404), that rejected offers stay rejected, and that a new offer can then be made
 - [ ] 5.10 Complete endpoint for the owner only; verify tests for owner success and booker forbidden
 - [ ] 5.11 List-my-bookings endpoint with status filter; verify both parties see the booking and unrelated companies do not

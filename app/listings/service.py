@@ -213,12 +213,12 @@ async def update_listing(
 async def cancel_listing(
     session: AsyncSession, *, listing_id: uuid.UUID, company_id: uuid.UUID
 ) -> Listing:
+    """Lock the owner's listing and move it to CANCELLED. It does not commit: the caller
+    rejects the listing's PENDING offers in the same transaction (offers.service)."""
     listing = await _get_owned_listing_for_update(
         session, listing_id=listing_id, company_id=company_id
     )
     transition_status(listing, ListingStatus.CANCELLED)
-    await session.commit()
-    await session.refresh(listing)
     return listing
 
 

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bookings.models import Booking, BookingStatus
 from app.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
+from app.listings import service as listings_service
 from app.listings.models import Listing, ListingStatus
 from app.listings.service import claim_for_booking
 from app.offers.models import Offer, OfferStatus
@@ -169,6 +170,32 @@ async def list_company_offers(
     return list((await session.scalars(query)).all())
 
 
+async def _reject_pending_offers(session: AsyncSession, *, listing_id: uuid.UUID) -> None:
+    """Reject every PENDING offer on a listing that is closing. The caller must already hold
+    the listing's row lock, so an offer still being made (FOR SHARE) has committed first and
+    is rejected here too. It does not commit."""
+    await session.execute(
+        update(Offer)
+        .where(Offer.listing_id == listing_id, Offer.status == OfferStatus.PENDING.value)
+        .values(status=OfferStatus.REJECTED.value)
+    )
+
+
+async def cancel_listing(
+    session: AsyncSession, *, listing_id: uuid.UUID, company_id: uuid.UUID
+) -> Listing:
+    """Cancel an OPEN listing and reject its PENDING offers in one transaction. It lives here,
+    not in listings, because listings must not depend on offers (design decision 2)."""
+    # Lock order: listing first, then offers, as in accept_offer.
+    listing = await listings_service.cancel_listing(
+        session, listing_id=listing_id, company_id=company_id
+    )
+    await _reject_pending_offers(session, listing_id=listing_id)
+    await session.commit()
+    await session.refresh(listing)
+    return listing
+
+
 async def accept_offer(
     session: AsyncSession, *, offer_id: uuid.UUID, company_id: uuid.UUID, today: date
 ) -> Booking:
@@ -180,7 +207,7 @@ async def accept_offer(
         raise Forbidden("Only the listing owner can accept an offer.")
 
     # Lock order: listing first, then offers. Anything else that changes a listing's offers
-    # (cancelling it, task 5.8) must take the listing lock first too, or the two can deadlock.
+    # (cancel_listing) must take the listing lock first too, or the two can deadlock.
     await claim_for_booking(session, listing_id=offer.listing_id, today=today)
     accepted = await session.scalar(
         update(Offer)
@@ -190,15 +217,7 @@ async def accept_offer(
     )
     if accepted is None:
         raise Conflict("Only a PENDING offer can be accepted.", code="offer_not_pending")
-    await session.execute(
-        update(Offer)
-        .where(
-            Offer.listing_id == offer.listing_id,
-            Offer.status == OfferStatus.PENDING.value,
-            Offer.id != offer.id,
-        )
-        .values(status=OfferStatus.REJECTED.value)
-    )
+    await _reject_pending_offers(session, listing_id=offer.listing_id)
     booking = Booking(
         listing_id=offer.listing_id,
         booker_company_id=offer.offerer_company_id,

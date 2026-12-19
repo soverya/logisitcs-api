@@ -17,6 +17,9 @@ from app.listings.schemas import (
 
 router = APIRouter(prefix="/listings", tags=["listings"])
 
+# POST /listings/{listing_id}/cancel lives in app/offers/router.py: cancelling rejects the
+# listing's offers, and listings must not depend on offers (design decision 2).
+
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_listing(
@@ -61,15 +64,5 @@ async def edit_listing(
 ) -> ListingOut:
     listing = await service.update_listing(
         session, listing_id=listing_id, company_id=identity.company.id, data=data, today=today
-    )
-    return ListingOut.from_model(listing)
-
-
-@router.post("/{listing_id}/cancel")
-async def cancel_listing(
-    listing_id: uuid.UUID, identity: CurrentIdentityDep, session: SessionDep
-) -> ListingOut:
-    listing = await service.cancel_listing(
-        session, listing_id=listing_id, company_id=identity.company.id
     )
     return ListingOut.from_model(listing)

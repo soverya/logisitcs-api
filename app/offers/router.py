@@ -6,6 +6,7 @@ from app.accounts.dependencies import CurrentIdentityDep
 from app.bookings.schemas import BookingOut
 from app.core.clock import TodayDep
 from app.core.session import SessionDep
+from app.listings.schemas import ListingOut
 from app.offers import service
 from app.offers.models import OfferStatus
 from app.offers.schemas import OfferCreate, OfferList, OfferOut
@@ -85,3 +86,14 @@ async def accept_offer(
         session, offer_id=offer_id, company_id=identity.company.id, today=today
     )
     return BookingOut.from_model(booking)
+
+
+@router.post("/listings/{listing_id}/cancel", tags=["listings"])
+async def cancel_listing(
+    listing_id: uuid.UUID, identity: CurrentIdentityDep, session: SessionDep
+) -> ListingOut:
+    """Cancel your OPEN listing; its PENDING offers become REJECTED."""
+    listing = await service.cancel_listing(
+        session, listing_id=listing_id, company_id=identity.company.id
+    )
+    return ListingOut.from_model(listing)
