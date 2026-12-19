@@ -1,6 +1,6 @@
 # Logistics API
 
-A B2B freight marketplace API. Companies post **listings** — cargo that needs transport, or spare truck capacity — for a route such as Warsaw → Riga, with load type (LTL/FTL), size and a fixed price in EUR. Another company **books** an open listing.
+A B2B freight marketplace API. Companies post **listings** — cargo that needs transport, or spare truck capacity — for a route such as Warsaw → Riga, with load type (LTL/FTL), size and an optional asking price in EUR. Other companies make sealed **offers**, at the asking price or their own. The listing owner accepts one, which creates a **booking**; either party can cancel it, and the owner marks it completed.
 
 Stack: Python 3.13, FastAPI (async), SQLAlchemy 2 + asyncpg, Alembic, PostgreSQL, Docker. Dependencies are managed with [uv](https://docs.astral.sh/uv/).
 
@@ -59,10 +59,11 @@ app/
   core/          settings, database session, clock, error handling, health check
   accounts/      companies and users, sign-in
   listings/      listings and search
-  bookings/      bookings
+  offers/        offers: make, withdraw, decline, accept; cancelling a listing
+  bookings/      bookings: list, cancel, complete
 migrations/      Alembic environment (async) and versions
 tests/           pytest, async, against PostgreSQL
 openspec/        specs, design and task list for each change
 ```
 
-Each capability package will hold `router.py` (HTTP only), `service.py` (rules and queries), `models.py` and `schemas.py`; they are empty until their tasks in `tasks.md` are done. Dependencies point one way: `bookings` may use `listings`, never the reverse.
+Each capability package holds `router.py` (HTTP only), `service.py` (rules and queries), `models.py` and `schemas.py`. Dependencies point one way: `offers` may use `bookings` and `listings`, and `bookings` may use `listings`, never the reverse. The one exception: reading a listing checks the `booking` table, so the booking company can see a `BOOKED` listing (design decision 2).
