@@ -6,7 +6,14 @@ import pytest
 from sqlalchemy import select, text
 
 from app.offers.models import Offer
-from tests.helpers import TODAY, error_fields, force_listing, offers_url, post_listing
+from tests.helpers import (
+    TODAY,
+    error_fields,
+    force_listing,
+    move_listing,
+    offers_url,
+    post_listing,
+)
 
 pytestmark = pytest.mark.usefixtures("fixed_today")
 
@@ -95,12 +102,12 @@ async def test_offer_on_own_listing_is_rejected(client, owner) -> None:
 
 @pytest.mark.parametrize("status", ["BOOKED", "COMPLETED", "CANCELLED"])
 async def test_offer_on_a_non_open_listing_is_a_conflict(
-    client, db_session, owner, carrier, status
+    client, owner, carrier, rival, status
 ) -> None:
     listing_id = await post_listing(client, owner)
-    await force_listing(db_session, listing_id, status=status)
+    await move_listing(client, owner, carrier, listing_id, status)
 
-    response = await client.post(offers_url(listing_id), json={}, headers=carrier)
+    response = await client.post(offers_url(listing_id), json={}, headers=rival)
 
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "listing_not_open"

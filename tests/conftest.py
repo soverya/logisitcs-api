@@ -22,7 +22,7 @@ from app.core.clock import utc_today
 from app.core.db import Base
 from app.core.settings import Settings
 from app.main import create_app
-from tests.helpers import TODAY
+from tests.helpers import EMAIL, PASSWORD, REGISTER, TODAY, TOKEN
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TEST_URL = "postgresql+asyncpg://logistics:logistics@localhost:5432/logistics_test"
@@ -123,18 +123,28 @@ def fixed_today(app: FastAPI) -> None:
     app.dependency_overrides[utc_today] = lambda: TODAY
 
 
+@pytest_asyncio.fixture
+async def registered(client: AsyncClient) -> dict:
+    """Register Acme with EMAIL and PASSWORD; return the registration response body."""
+    response = await client.post(
+        REGISTER,
+        json={"company_name": "Acme", "country": "PL", "email": EMAIL, "password": PASSWORD},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
 @pytest.fixture
 def make_account(client: AsyncClient):
     """Register a company and return Authorization headers for its only user."""
 
-    async def _make(name: str = "Acme", email: str = "dispatch@acme.example") -> dict[str, str]:
-        password = "correct horse battery"
+    async def _make(name: str = "Acme", email: str = EMAIL) -> dict[str, str]:
         registered = await client.post(
-            "/api/v1/auth/register",
-            json={"company_name": name, "country": "PL", "email": email, "password": password},
+            REGISTER,
+            json={"company_name": name, "country": "PL", "email": email, "password": PASSWORD},
         )
         assert registered.status_code == 201, registered.text
-        token = await client.post("/api/v1/auth/token", json={"email": email, "password": password})
+        token = await client.post(TOKEN, json={"email": email, "password": PASSWORD})
         return {"Authorization": f"Bearer {token.json()['access_token']}"}
 
     return _make

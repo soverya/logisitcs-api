@@ -7,17 +7,12 @@ from app.core.clock import utc_today
 from tests.helpers import (
     LISTINGS,
     error_fields,
-    force_listing,
     listing_payload,
+    move_listing,
     post_listing,
 )
 
 pytestmark = pytest.mark.usefixtures("fixed_today")
-
-
-@pytest.fixture
-async def owner(make_account) -> dict[str, str]:
-    return await make_account("Owner Ltd", "owner@owner.example")
 
 
 @pytest.fixture
@@ -39,10 +34,10 @@ async def test_open_listing_is_visible_to_another_company(client, owner, other) 
 
 @pytest.mark.parametrize("status", ["BOOKED", "COMPLETED", "CANCELLED"])
 async def test_non_open_listing_is_not_found_for_other_companies(
-    client, db_session, owner, other, status
+    client, owner, carrier, other, status
 ) -> None:
     listing_id = await post_listing(client, owner)
-    await force_listing(db_session, listing_id, status=status)
+    await move_listing(client, owner, carrier, listing_id, status)
 
     response = await client.get(f"{LISTINGS}/{listing_id}", headers=other)
 
@@ -50,9 +45,9 @@ async def test_non_open_listing_is_not_found_for_other_companies(
     assert response.json()["error"]["code"] == "not_found"
 
 
-async def test_owner_can_still_read_a_non_open_listing(client, db_session, owner) -> None:
+async def test_owner_can_still_read_a_non_open_listing(client, owner, carrier) -> None:
     listing_id = await post_listing(client, owner)
-    await force_listing(db_session, listing_id, status="BOOKED")
+    await move_listing(client, owner, carrier, listing_id, "BOOKED")
 
     response = await client.get(f"{LISTINGS}/{listing_id}", headers=owner)
 
@@ -141,9 +136,9 @@ async def test_edit_can_replace_the_route_and_clear_an_optional_field(client, ow
 
 
 @pytest.mark.parametrize("status", ["BOOKED", "COMPLETED", "CANCELLED"])
-async def test_owner_cannot_edit_a_non_open_listing(client, db_session, owner, status) -> None:
+async def test_owner_cannot_edit_a_non_open_listing(client, owner, carrier, status) -> None:
     listing_id = await post_listing(client, owner)
-    await force_listing(db_session, listing_id, status=status)
+    await move_listing(client, owner, carrier, listing_id, status)
 
     response = await client.patch(
         f"{LISTINGS}/{listing_id}", json={"price_minor": 1}, headers=owner
@@ -241,11 +236,9 @@ async def test_another_company_cannot_cancel_and_gets_not_found(client, owner, o
 
 
 @pytest.mark.parametrize("status", ["BOOKED", "COMPLETED", "CANCELLED"])
-async def test_cancelling_a_non_open_listing_is_a_conflict(
-    client, db_session, owner, status
-) -> None:
+async def test_cancelling_a_non_open_listing_is_a_conflict(client, owner, carrier, status) -> None:
     listing_id = await post_listing(client, owner)
-    await force_listing(db_session, listing_id, status=status)
+    await move_listing(client, owner, carrier, listing_id, status)
 
     response = await client.post(f"{LISTINGS}/{listing_id}/cancel", headers=owner)
 

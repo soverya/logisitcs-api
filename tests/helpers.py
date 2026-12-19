@@ -10,9 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.accounts.models import Company
 from app.listings.models import Listing
 
+REGISTER = "/api/v1/auth/register"
+TOKEN = "/api/v1/auth/token"
 LISTINGS = "/api/v1/listings"
 OFFERS = "/api/v1/offers"
 BOOKINGS = "/api/v1/bookings"
+# The account made by the `registered` fixture, and the password of every test account.
+EMAIL = "dispatch@acme.example"
+PASSWORD = "correct horse battery"
 # "Today" for every test that uses the fixed_today fixture (see conftest).
 TODAY = date(2026, 12, 15)
 
@@ -53,6 +58,30 @@ async def post_offer(client: AsyncClient, headers: dict[str, str], listing_id: s
     return response.json()["id"]
 
 
+async def move_listing(
+    client: AsyncClient,
+    owner: dict[str, str],
+    booker: dict[str, str],
+    listing_id: str,
+    status: str,
+) -> None:
+    """Move an OPEN listing to `status` through the API: cancel it, or accept an offer from
+    `booker` (BOOKED) and then complete the booking (COMPLETED)."""
+    if status == "CANCELLED":
+        cancelled = await client.post(f"{LISTINGS}/{listing_id}/cancel", headers=owner)
+        assert cancelled.status_code == 200, cancelled.text
+        return
+    offer_id = await post_offer(client, booker, listing_id)
+    accepted = await client.post(f"{OFFERS}/{offer_id}/accept", headers=owner)
+    assert accepted.status_code == 201, accepted.text
+    if status == "COMPLETED":
+        booking_id = accepted.json()["id"]
+        completed = await client.post(f"{BOOKINGS}/{booking_id}/complete", headers=owner)
+        assert completed.status_code == 200, completed.text
+    else:
+        assert status == "BOOKED", status
+
+
 def error_fields(response: Response) -> list[str]:
     """The `field` of every detail in an error response."""
     return [d["field"] for d in response.json()["error"]["details"]]
@@ -62,8 +91,8 @@ def error_fields(response: Response) -> list[str]:
 
 
 async def force_listing(db_session: AsyncSession, listing_id: str, **values) -> None:
-    """Set listing columns directly, for states the API cannot reach in a test (time travel)
-    or does not offer yet."""
+    """Set listing columns directly, for states the API cannot reach in a test: a pickup
+    window in the past. Use `move_listing` for status changes."""
     await db_session.execute(
         update(Listing).where(Listing.id == uuid.UUID(listing_id)).values(**values)
     )

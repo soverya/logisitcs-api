@@ -60,7 +60,7 @@ async def explain_search(
     """EXPLAIN the statement that `search_listings` really runs, with its real parameters."""
     captured: list[tuple[str, Any]] = []
 
-    def capture(conn, cursor, statement, parameters, context, executemany) -> None:
+    def capture(conn, cursor, statement, parameters, *_) -> None:
         captured.append((statement, parameters))
 
     event.listen(engine.sync_engine, "before_cursor_execute", capture)
@@ -80,16 +80,16 @@ def index_names(nodes: list[dict[str, Any]]) -> set[str]:
     return {n["Index Name"] for n in nodes if "Index Name" in n}
 
 
-async def test_default_route_search_uses_the_route_index(engine, db_session, seeded) -> None:
+@pytest.mark.usefixtures("seeded")
+async def test_default_route_search_uses_the_route_index(engine, db_session) -> None:
     nodes = await explain_search(engine, db_session, origin_country="PL", destination_country="LV")
 
     assert "ix_listings_open_route" in index_names(nodes)
     assert not [n for n in nodes if n["Node Type"] == "Seq Scan"]
 
 
-async def test_default_search_without_filters_uses_the_pickup_index(
-    engine, db_session, seeded
-) -> None:
+@pytest.mark.usefixtures("seeded")
+async def test_default_search_without_filters_uses_the_pickup_index(engine, db_session) -> None:
     nodes = await explain_search(engine, db_session)
 
     assert "ix_listings_open_pickup" in index_names(nodes)

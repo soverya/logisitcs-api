@@ -52,7 +52,7 @@
 
 ## 6. Integration and docs
 
-- [ ] 6.0 Leftover review: run `vulture` and a duplicate scan over `app` and `tests`, remove code paths and helpers made obsolete by tasks 5.x (for example `force_status` where real accept, cancel and complete now exist), and record confirmed false positives (routes, validators, model fields) in a vulture allowlist; verify the suite and `ruff` pass and `vulture` reports nothing outside the allowlist
+- [x] 6.0 Leftover review: run `vulture` and a duplicate scan over `app` and `tests`, remove code paths and helpers made obsolete by tasks 5.x (for example `force_status` where real accept, cancel and complete now exist), and record confirmed false positives (routes, validators, model fields) in a vulture allowlist; verify the suite and `ruff` pass and `vulture` reports nothing outside the allowlist
 - [ ] 6.1 End-to-end test of the full flow (register two companies, post, search, offer, accept, complete); verify it passes against the Docker Postgres
 - [ ] 6.2 Confirm the generated OpenAPI document lists all endpoints and error shape; verify by opening `/docs` and checking the endpoints against the specs
 - [ ] 6.3 Run `openspec validate marketplace-core --strict`; verify it reports no errors

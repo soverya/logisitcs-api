@@ -4,7 +4,7 @@ import pytest
 from httpx import AsyncClient
 
 from app.core.clock import utc_today
-from tests.helpers import LISTINGS, TODAY, force_listing, post_listing
+from tests.helpers import LISTINGS, TODAY, force_listing, move_listing, post_listing
 
 pytestmark = pytest.mark.usefixtures("fixed_today")
 
@@ -42,12 +42,10 @@ async def test_search_item_has_the_listing_shape(client, headers, poster) -> Non
 
 
 @pytest.mark.parametrize("status", ["BOOKED", "COMPLETED", "CANCELLED"])
-async def test_search_excludes_non_open_listings(
-    client, db_session, headers, poster, status
-) -> None:
+async def test_search_excludes_non_open_listings(client, headers, poster, carrier, status) -> None:
     open_id = await post_listing(client, poster)
     other_id = await post_listing(client, poster)
-    await force_listing(db_session, other_id, status=status)
+    await move_listing(client, poster, carrier, other_id, status)
 
     assert await search(client, headers) == [open_id]
 
@@ -227,10 +225,10 @@ async def test_date_from_alone_and_date_to_alone(client, headers, poster) -> Non
 
 
 async def test_filters_never_bring_back_non_bookable_listings(
-    client, db_session, headers, poster
+    client, headers, poster, carrier
 ) -> None:
     booked = await post_listing(client, poster, kind="CAPACITY")
-    await force_listing(db_session, booked, status="BOOKED")
+    await move_listing(client, poster, carrier, booked, "BOOKED")
 
     assert await search(client, headers, kind="CAPACITY") == []
 

@@ -38,6 +38,7 @@ docker compose up -d db --wait
 uv run pytest
 uv run ruff check
 uv run ruff format --check
+uv run vulture                      # dead code; false positives live in vulture_allowlist.py
 ```
 
 The tests use a separate `logistics_test` database (override with `TEST_DATABASE_URL`). It is created if missing and rebuilt from the migrations at the start of every run.

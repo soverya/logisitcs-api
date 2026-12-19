@@ -7,21 +7,7 @@ from httpx import AsyncClient
 
 from app.core import security
 from app.core.settings import Settings
-
-REGISTER = "/api/v1/auth/register"
-TOKEN = "/api/v1/auth/token"
-EMAIL = "dispatch@acme.example"
-PASSWORD = "correct horse battery"
-
-
-@pytest.fixture
-async def registered(client: AsyncClient) -> dict:
-    response = await client.post(
-        REGISTER,
-        json={"company_name": "Acme", "country": "PL", "email": EMAIL, "password": PASSWORD},
-    )
-    assert response.status_code == 201
-    return response.json()
+from tests.helpers import EMAIL, PASSWORD, TOKEN
 
 
 async def test_valid_credentials_return_a_token_with_expiry(

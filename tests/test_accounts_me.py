@@ -9,22 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.accounts.models import User
 from app.core import security
 from app.core.settings import Settings
+from tests.helpers import EMAIL, PASSWORD, REGISTER, TOKEN
 
 ME = "/api/v1/me"
-REGISTER = "/api/v1/auth/register"
-TOKEN = "/api/v1/auth/token"
-EMAIL = "dispatch@acme.example"
-PASSWORD = "correct horse battery"
-
-
-@pytest.fixture
-async def registered(client: AsyncClient) -> dict:
-    response = await client.post(
-        REGISTER,
-        json={"company_name": "Acme", "country": "PL", "email": EMAIL, "password": PASSWORD},
-    )
-    assert response.status_code == 201
-    return response.json()
 
 
 def bearer(token: str) -> dict[str, str]:
