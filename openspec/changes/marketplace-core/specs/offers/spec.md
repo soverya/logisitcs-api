@@ -123,12 +123,22 @@ The system SHALL ensure a listing has at most one active booking and that each o
 - **THEN** exactly one acceptance succeeds and the other receives a conflict error
 - **AND** the listing has exactly one active booking
 
+#### Scenario: Offer made during an acceptance
+- **WHEN** a company makes an offer at the same moment the owner accepts another offer on the listing
+- **THEN** the new offer either receives a conflict error or is created and becomes `REJECTED`
+- **AND** no `PENDING` offer remains on the `BOOKED` listing
+
 ### Requirement: Offers when a listing closes or reopens
 The system SHALL reject a listing's `PENDING` offers when its owner cancels it, and SHALL NOT revive `REJECTED` offers when a booking is cancelled.
 
 #### Scenario: Listing cancelled
 - **WHEN** the owner cancels an `OPEN` listing that has `PENDING` offers
 - **THEN** those offers become `REJECTED`
+
+#### Scenario: Offer made during cancellation
+- **WHEN** a company makes an offer at the same moment the owner cancels the listing
+- **THEN** the new offer either receives a conflict error or is created and becomes `REJECTED`
+- **AND** no `PENDING` offer remains on the `CANCELLED` listing
 
 #### Scenario: Booking cancelled
 - **WHEN** a booking is cancelled and its listing returns to `OPEN`
