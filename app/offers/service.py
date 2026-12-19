@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import Conflict, NotFound, ValidationFailed
+from app.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from app.listings.models import Listing, ListingStatus
 from app.offers.models import Offer, OfferStatus
 from app.offers.schemas import OfferCreate
@@ -72,3 +72,55 @@ async def make_offer(
         raise
     await session.refresh(offer)
     return offer
+
+
+async def _get_offer_for_update(
+    session: AsyncSession, *, offer_id: uuid.UUID, company_id: uuid.UUID
+) -> tuple[Offer, uuid.UUID]:
+    """Lock an offer row the company may see, and return it with the listing owner's id.
+
+    Offers are sealed (design decision 13): only the offerer and the listing owner see one,
+    so anyone else gets not found.
+    """
+    row = (
+        await session.execute(
+            select(Offer, Listing.company_id)
+            .join(Listing, Listing.id == Offer.listing_id)
+            .where(Offer.id == offer_id)
+            .with_for_update(of=Offer)
+            .execution_options(populate_existing=True)
+        )
+    ).one_or_none()
+    if row is None or company_id not in (row.Offer.offerer_company_id, row.company_id):
+        raise NotFound("Offer not found.")
+    return row.Offer, row.company_id
+
+
+async def _close_pending_offer(session: AsyncSession, offer: Offer, status: OfferStatus) -> Offer:
+    if offer.status != OfferStatus.PENDING.value:
+        raise Conflict(
+            f"Only a PENDING offer can be changed; this one is {offer.status}.",
+            code="offer_not_pending",
+        )
+    offer.status = status.value
+    await session.commit()
+    await session.refresh(offer)
+    return offer
+
+
+async def withdraw_offer(
+    session: AsyncSession, *, offer_id: uuid.UUID, company_id: uuid.UUID
+) -> Offer:
+    offer, _ = await _get_offer_for_update(session, offer_id=offer_id, company_id=company_id)
+    if offer.offerer_company_id != company_id:
+        raise Forbidden("Only the company that made the offer can withdraw it.")
+    return await _close_pending_offer(session, offer, OfferStatus.WITHDRAWN)
+
+
+async def decline_offer(
+    session: AsyncSession, *, offer_id: uuid.UUID, company_id: uuid.UUID
+) -> Offer:
+    offer, owner_id = await _get_offer_for_update(session, offer_id=offer_id, company_id=company_id)
+    if owner_id != company_id:
+        raise Forbidden("Only the listing owner can decline an offer.")
+    return await _close_pending_offer(session, offer, OfferStatus.DECLINED)

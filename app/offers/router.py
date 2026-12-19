@@ -23,3 +23,19 @@ async def make_offer(
         session, listing_id=listing_id, company_id=identity.company.id, data=data, today=today
     )
     return OfferOut.from_model(offer)
+
+
+@router.post("/offers/{offer_id}/withdraw")
+async def withdraw_offer(
+    offer_id: uuid.UUID, identity: CurrentIdentityDep, session: SessionDep
+) -> OfferOut:
+    offer = await service.withdraw_offer(session, offer_id=offer_id, company_id=identity.company.id)
+    return OfferOut.from_model(offer)
+
+
+@router.post("/offers/{offer_id}/decline")
+async def decline_offer(
+    offer_id: uuid.UUID, identity: CurrentIdentityDep, session: SessionDep
+) -> OfferOut:
+    offer = await service.decline_offer(session, offer_id=offer_id, company_id=identity.company.id)
+    return OfferOut.from_model(offer)
