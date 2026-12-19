@@ -11,16 +11,6 @@ from tests.helpers import TODAY, error_fields, force_listing, offers_url, post_l
 pytestmark = pytest.mark.usefixtures("fixed_today")
 
 
-@pytest.fixture
-async def owner(make_account) -> dict[str, str]:
-    return await make_account("Owner Ltd", "owner@owner.example")
-
-
-@pytest.fixture
-async def carrier(make_account) -> dict[str, str]:
-    return await make_account("Carrier Ltd", "dispatch@carrier.example")
-
-
 async def test_offer_on_an_open_listing_is_pending(client, owner, carrier) -> None:
     listing_id = await post_listing(client, owner, price_minor=100000)
     me = (await client.get("/api/v1/me", headers=carrier)).json()

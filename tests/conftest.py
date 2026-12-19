@@ -138,3 +138,19 @@ def make_account(client: AsyncClient):
         return {"Authorization": f"Bearer {token.json()['access_token']}"}
 
     return _make
+
+
+# Three companies for marketplace tests: a listing owner and two competing carriers.
+@pytest_asyncio.fixture
+async def owner(make_account) -> dict[str, str]:
+    return await make_account("Owner Ltd", "owner@owner.example")
+
+
+@pytest_asyncio.fixture
+async def carrier(make_account) -> dict[str, str]:
+    return await make_account("Carrier Ltd", "dispatch@carrier.example")
+
+
+@pytest_asyncio.fixture
+async def rival(make_account) -> dict[str, str]:
+    return await make_account("Rival Ltd", "ops@rival.example")

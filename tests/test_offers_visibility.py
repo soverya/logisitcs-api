@@ -2,26 +2,9 @@ import uuid
 
 import pytest
 
-from tests.helpers import LISTINGS, offers_url, post_listing, post_offer
+from tests.helpers import LISTINGS, OFFERS, offers_url, post_listing, post_offer
 
 pytestmark = pytest.mark.usefixtures("fixed_today")
-
-OFFERS = "/api/v1/offers"
-
-
-@pytest.fixture
-async def owner(make_account) -> dict[str, str]:
-    return await make_account("Owner Ltd", "owner@owner.example")
-
-
-@pytest.fixture
-async def carrier(make_account) -> dict[str, str]:
-    return await make_account("Carrier Ltd", "dispatch@carrier.example")
-
-
-@pytest.fixture
-async def rival(make_account) -> dict[str, str]:
-    return await make_account("Rival Ltd", "ops@rival.example")
 
 
 @pytest.fixture

@@ -2,26 +2,9 @@ import uuid
 
 import pytest
 
-from tests.helpers import LISTINGS, offers_url, post_listing, post_offer
+from tests.helpers import LISTINGS, OFFERS, offers_url, post_listing, post_offer
 
 pytestmark = pytest.mark.usefixtures("fixed_today")
-
-OFFERS = "/api/v1/offers"
-
-
-@pytest.fixture
-async def owner(make_account) -> dict[str, str]:
-    return await make_account("Owner Ltd", "owner@owner.example")
-
-
-@pytest.fixture
-async def carrier(make_account) -> dict[str, str]:
-    return await make_account("Carrier Ltd", "dispatch@carrier.example")
-
-
-@pytest.fixture
-async def stranger(make_account) -> dict[str, str]:
-    return await make_account("Stranger Ltd", "ops@stranger.example")
 
 
 @pytest.fixture
@@ -99,8 +82,8 @@ async def test_offerer_cannot_decline_its_own_offer(client, carrier, offer_id) -
 
 
 @pytest.mark.parametrize("action", ["withdraw", "decline"])
-async def test_third_party_gets_not_found(client, carrier, stranger, offer_id, action) -> None:
-    response = await client.post(f"{OFFERS}/{offer_id}/{action}", headers=stranger)
+async def test_third_party_gets_not_found(client, carrier, rival, offer_id, action) -> None:
+    response = await client.post(f"{OFFERS}/{offer_id}/{action}", headers=rival)
 
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "not_found"
