@@ -40,3 +40,11 @@ class OfferOut(BaseModel):
             currency=offer.currency,
             created_at=offer.created_at,
         )
+
+
+class OfferList(BaseModel):
+    items: list[OfferOut]
+
+    @classmethod
+    def from_models(cls, offers: list[Offer]) -> "OfferList":
+        return cls(items=[OfferOut.from_model(offer) for offer in offers])

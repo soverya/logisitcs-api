@@ -6,7 +6,8 @@ from app.accounts.dependencies import CurrentIdentityDep
 from app.core.clock import TodayDep
 from app.core.session import SessionDep
 from app.offers import service
-from app.offers.schemas import OfferCreate, OfferOut
+from app.offers.models import OfferStatus
+from app.offers.schemas import OfferCreate, OfferList, OfferOut
 
 router = APIRouter(tags=["offers"])
 
@@ -38,4 +39,37 @@ async def decline_offer(
     offer_id: uuid.UUID, identity: CurrentIdentityDep, session: SessionDep
 ) -> OfferOut:
     offer = await service.decline_offer(session, offer_id=offer_id, company_id=identity.company.id)
+    return OfferOut.from_model(offer)
+
+
+@router.get("/listings/{listing_id}/offers")
+async def list_listing_offers(
+    listing_id: uuid.UUID,
+    identity: CurrentIdentityDep,
+    session: SessionDep,
+    status: OfferStatus | None = None,
+) -> OfferList:
+    """Offers on one of your company's listings, newest first."""
+    offers = await service.list_listing_offers(
+        session, listing_id=listing_id, company_id=identity.company.id, status=status
+    )
+    return OfferList.from_models(offers)
+
+
+@router.get("/offers")
+async def list_my_offers(
+    identity: CurrentIdentityDep, session: SessionDep, status: OfferStatus | None = None
+) -> OfferList:
+    """Offers your company has made, newest first."""
+    offers = await service.list_company_offers(
+        session, company_id=identity.company.id, status=status
+    )
+    return OfferList.from_models(offers)
+
+
+@router.get("/offers/{offer_id}")
+async def read_offer(
+    offer_id: uuid.UUID, identity: CurrentIdentityDep, session: SessionDep
+) -> OfferOut:
+    offer = await service.get_offer(session, offer_id=offer_id, company_id=identity.company.id)
     return OfferOut.from_model(offer)
