@@ -1,12 +1,14 @@
 import uuid
 from datetime import date
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bookings.models import Booking, BookingStatus
 from app.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from app.listings.models import Listing, ListingStatus
+from app.listings.service import claim_for_booking
 from app.offers.models import Offer, OfferStatus
 from app.offers.schemas import OfferCreate
 
@@ -165,3 +167,54 @@ async def list_company_offers(
     """The offers a company has made, on any listing."""
     query = _newest_first(select(Offer).where(Offer.offerer_company_id == company_id), status)
     return list((await session.scalars(query)).all())
+
+
+async def accept_offer(
+    session: AsyncSession, *, offer_id: uuid.UUID, company_id: uuid.UUID, today: date
+) -> Booking:
+    """Book the listing for this offer in one transaction (design decision 4): claim the
+    listing, accept the offer, reject the listing's other PENDING offers, insert the booking.
+    Any conflict raises before the commit, so the session rolls back and nothing changes."""
+    offer, owner_id = await _get_visible_offer(session, offer_id=offer_id, company_id=company_id)
+    if owner_id != company_id:
+        raise Forbidden("Only the listing owner can accept an offer.")
+
+    # Lock order: listing first, then offers. Anything else that changes a listing's offers
+    # (cancelling it, task 5.8) must take the listing lock first too, or the two can deadlock.
+    await claim_for_booking(session, listing_id=offer.listing_id, today=today)
+    accepted = await session.scalar(
+        update(Offer)
+        .where(Offer.id == offer.id, Offer.status == OfferStatus.PENDING.value)
+        .values(status=OfferStatus.ACCEPTED.value)
+        .returning(Offer.id)
+    )
+    if accepted is None:
+        raise Conflict("Only a PENDING offer can be accepted.", code="offer_not_pending")
+    await session.execute(
+        update(Offer)
+        .where(
+            Offer.listing_id == offer.listing_id,
+            Offer.status == OfferStatus.PENDING.value,
+            Offer.id != offer.id,
+        )
+        .values(status=OfferStatus.REJECTED.value)
+    )
+    booking = Booking(
+        listing_id=offer.listing_id,
+        booker_company_id=offer.offerer_company_id,
+        offer_id=offer.id,
+        status=BookingStatus.ACTIVE.value,
+        price_minor=offer.price_minor,
+        currency=offer.currency,
+    )
+    session.add(booking)
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        # Second line of defence; the claim above should already have stopped a second winner.
+        if "uq_bookings_one_active_per_listing" in str(exc.orig):
+            raise Conflict("The listing is already booked.", code="listing_not_open") from exc
+        raise
+    await session.refresh(booking)
+    return booking

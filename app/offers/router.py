@@ -3,6 +3,7 @@ import uuid
 from fastapi import APIRouter, status
 
 from app.accounts.dependencies import CurrentIdentityDep
+from app.bookings.schemas import BookingOut
 from app.core.clock import TodayDep
 from app.core.session import SessionDep
 from app.offers import service
@@ -73,3 +74,14 @@ async def read_offer(
 ) -> OfferOut:
     offer = await service.get_offer(session, offer_id=offer_id, company_id=identity.company.id)
     return OfferOut.from_model(offer)
+
+
+@router.post("/offers/{offer_id}/accept", status_code=status.HTTP_201_CREATED)
+async def accept_offer(
+    offer_id: uuid.UUID, identity: CurrentIdentityDep, session: SessionDep, today: TodayDep
+) -> BookingOut:
+    """Accept a PENDING offer on your OPEN listing; returns the booking it creates."""
+    booking = await service.accept_offer(
+        session, offer_id=offer_id, company_id=identity.company.id, today=today
+    )
+    return BookingOut.from_model(booking)

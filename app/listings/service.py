@@ -3,9 +3,10 @@ from datetime import date
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import ColumnElement, func, literal, select, tuple_
+from sqlalchemy import ColumnElement, func, literal, select, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bookings.models import Booking, BookingStatus
 from app.core.errors import Conflict, NotFound, ValidationFailed
 from app.listings.cursor import Cursor, InvalidCursor, decode_cursor, encode_cursor
 from app.listings.models import Listing, ListingStatus
@@ -42,6 +43,32 @@ def transition_status(listing: Listing, target: ListingStatus) -> None:
             code="illegal_status_transition",
         )
     listing.status = target.value
+
+
+async def claim_for_booking(session: AsyncSession, *, listing_id: uuid.UUID, today: date) -> None:
+    """Move a listing from OPEN to BOOKED if it is still bookable, or raise Conflict.
+
+    One conditional UPDATE (design decision 4): its row lock makes concurrent accepts queue,
+    and each re-checks `status = 'OPEN'` after the one before it commits, so only one wins.
+    It also waits for make-offer's FOR SHARE lock, so an offer being made is committed and
+    visible before the caller rejects the remaining PENDING offers. It does not commit.
+    """
+    claimed = await session.scalar(
+        update(Listing)
+        .where(
+            Listing.id == listing_id,
+            Listing.status == ListingStatus.OPEN.value,
+            Listing.pickup_to >= today,
+        )
+        .values(status=ListingStatus.BOOKED.value)
+        .returning(Listing.id)
+    )
+    if claimed is not None:
+        return
+    status = await session.scalar(select(Listing.status).where(Listing.id == listing_id))
+    if status != ListingStatus.OPEN.value:
+        raise Conflict("Only an OPEN listing can be booked.", code="listing_not_open")
+    raise Conflict("The listing's pickup window has passed.", code="listing_expired")
 
 
 def _pickup_in_past(field: str) -> ValidationFailed:
@@ -93,15 +120,30 @@ async def create_listing(
 async def get_listing(
     session: AsyncSession, *, listing_id: uuid.UUID, company_id: uuid.UUID
 ) -> Listing:
-    """An OPEN listing is visible to everyone; any other listing only to its owner.
+    """An OPEN listing is visible to everyone; any other listing only to its owner and to
+    the company holding (or that completed) the booking on it.
 
-    Hidden listings are reported as not found so their existence is not leaked.
-    TODO(task 5.6): also show a non-open listing to the company that booked it.
+    Hidden listings are reported as not found so their existence is not leaked. Checking the
+    booking table here is the one allowed dependency from listings on bookings (design
+    decision 2).
     """
     listing = await session.get(Listing, listing_id)
-    if listing is None or (
-        listing.status != ListingStatus.OPEN.value and listing.company_id != company_id
-    ):
+    if listing is None:
+        raise NotFound("Listing not found.")
+    if listing.status == ListingStatus.OPEN.value or listing.company_id == company_id:
+        return listing
+    booked_by_caller = await session.scalar(
+        select(Booking.id)
+        .where(
+            Booking.listing_id == listing_id,
+            Booking.booker_company_id == company_id,
+            # A cancelled booking ends the company's part in the deal; a later booking by
+            # another company must stay hidden from it.
+            Booking.status != BookingStatus.CANCELLED.value,
+        )
+        .limit(1)
+    )
+    if booked_by_caller is None:
         raise NotFound("Listing not found.")
     return listing
 
