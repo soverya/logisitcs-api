@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     BaseModel,
@@ -14,6 +14,7 @@ from pydantic import (
     field_validator,
 )
 
+from app.core.summaries import CompanySummary
 from app.listings.models import Listing, ListingKind, ListingStatus, LoadType
 
 CountryCode = Annotated[
@@ -104,33 +105,40 @@ class ListingUpdate(BaseModel):
     pickup_to: date | None = None
 
 
+def listing_fields(listing: Listing) -> dict[str, Any]:
+    """The stored listing as `ListingFields` values."""
+    return {
+        "kind": ListingKind(listing.kind),
+        "load_type": LoadType(listing.load_type),
+        "origin": Location(city=listing.origin_city, country=listing.origin_country),
+        "destination": Location(city=listing.destination_city, country=listing.destination_country),
+        "weight_kg": listing.weight_kg,
+        "volume_m3": listing.volume_m3,
+        "pallets": listing.pallets,
+        "loading_meters": listing.loading_meters,
+        "price_minor": listing.price_minor,
+        "currency": listing.currency,
+        "pickup_from": listing.pickup_from,
+        "pickup_to": listing.pickup_to,
+    }
+
+
 class ListingOut(ListingFields):
     id: uuid.UUID
     company_id: uuid.UUID
+    company: CompanySummary = Field(description="The company that owns the listing.")
     status: ListingStatus
     created_at: datetime
 
     @classmethod
-    def from_model(cls, listing: Listing) -> "ListingOut":
+    def from_model(cls, listing: Listing, company: CompanySummary) -> "ListingOut":
         return cls(
             id=listing.id,
             company_id=listing.company_id,
+            company=company,
             status=ListingStatus(listing.status),
             created_at=listing.created_at,
-            kind=ListingKind(listing.kind),
-            load_type=LoadType(listing.load_type),
-            origin=Location(city=listing.origin_city, country=listing.origin_country),
-            destination=Location(
-                city=listing.destination_city, country=listing.destination_country
-            ),
-            weight_kg=listing.weight_kg,
-            volume_m3=listing.volume_m3,
-            pallets=listing.pallets,
-            loading_meters=listing.loading_meters,
-            price_minor=listing.price_minor,
-            currency=listing.currency,
-            pickup_from=listing.pickup_from,
-            pickup_to=listing.pickup_to,
+            **listing_fields(listing),
         )
 
 
@@ -189,6 +197,27 @@ class ListingSearchParams(BaseModel):
         if date_to is not None and date_from is not None and date_to < date_from:
             raise ValueError("date_to must not be before date_from")
         return date_to
+
+
+def split_commas(value: Any) -> Any:
+    """Accept a list filter as `a,b`, as repeated parameters, or both."""
+    if isinstance(value, str):
+        value = [value]
+    if isinstance(value, list):
+        return [part.strip() for item in value for part in str(item).split(",") if part.strip()]
+    return value
+
+
+class OwnListingsParams(BaseModel):
+    """Filters for the owner's own listings, read from the query string."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Annotated[list[ListingStatus] | None, BeforeValidator(split_commas)] = Field(
+        default=None, description="One or more statuses, e.g. `OPEN,BOOKED`. Omit for all."
+    )
+    limit: int = Field(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
+    cursor: str | None = Field(default=None, max_length=512)
 
 
 class ListingPage(BaseModel):

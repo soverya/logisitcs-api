@@ -14,11 +14,12 @@ from app.listings.schemas import (
     MAX_PRICE_MINOR,
     ListingCreate,
     ListingFields,
-    ListingOut,
     ListingSearchParams,
     ListingUpdate,
+    OwnListingsParams,
     SortDirection,
     SortField,
+    listing_fields,
 )
 
 # The listing lifecycle from the listings spec. Anything not listed is illegal.
@@ -199,7 +200,7 @@ async def update_listing(
         )
 
     changes = data.model_dump(exclude_unset=True)
-    current = ListingOut.from_model(listing).model_dump(include=set(ListingFields.model_fields))
+    current = ListingFields(**listing_fields(listing)).model_dump()
     try:
         merged = ListingFields.model_validate(current | changes)
     except ValidationError as exc:
@@ -333,6 +334,43 @@ async def search_listings(
                 sort=params.sort,
                 direction=params.direction,
                 key=key,
+                id=last.id,
+            )
+        )
+    return page, next_cursor
+
+
+async def list_own_listings(
+    session: AsyncSession, *, company_id: uuid.UUID, params: OwnListingsParams
+) -> tuple[list[Listing], str | None]:
+    """One page of the company's own listings in every status (including OPEN listings past
+    their pickup window), newest first. Ordered by (created_at, id) descending with the same
+    opaque cursor as search (design decision 7)."""
+    query = select(Listing).where(Listing.company_id == company_id)
+    if params.status:
+        query = query.where(Listing.status.in_([status.value for status in params.status]))
+    if params.cursor is not None:
+        try:
+            after = decode_cursor(params.cursor)
+        except InvalidCursor:
+            raise _invalid_cursor() from None
+        if (after.sort, after.direction) != (SortField.CREATED_AT, SortDirection.DESC):
+            raise _invalid_cursor()
+        after_key = tuple_(
+            literal(after.key, Listing.created_at.type), literal(after.id, Listing.id.type)
+        )
+        query = query.where(tuple_(Listing.created_at, Listing.id) < after_key)
+    query = query.order_by(Listing.created_at.desc(), Listing.id.desc()).limit(params.limit + 1)
+    rows = list((await session.scalars(query)).all())
+    page = rows[: params.limit]
+    next_cursor = None
+    if len(rows) > params.limit:
+        last = page[-1]
+        next_cursor = encode_cursor(
+            Cursor(
+                sort=SortField.CREATED_AT,
+                direction=SortDirection.DESC,
+                key=last.created_at,
                 id=last.id,
             )
         )

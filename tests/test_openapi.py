@@ -9,6 +9,7 @@ EXPECTED = {
     ("GET", "/api/v1/me"): {"401"},
     ("POST", "/api/v1/listings"): {"401", "422"},
     ("GET", "/api/v1/listings"): {"401", "422"},
+    ("GET", "/api/v1/listings/mine"): {"401", "422"},
     ("GET", "/api/v1/listings/{listing_id}"): {"401", "404", "422"},
     ("PATCH", "/api/v1/listings/{listing_id}"): {"401", "404", "409", "422"},
     ("POST", "/api/v1/listings/{listing_id}/cancel"): {"401", "404", "409", "422"},

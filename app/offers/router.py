@@ -4,13 +4,16 @@ from fastapi import APIRouter, status
 
 from app.accounts.dependencies import CurrentIdentityDep
 from app.bookings.schemas import BookingOut
+from app.bookings.views import booking_view
 from app.core.clock import TodayDep
 from app.core.errors import error_responses
 from app.core.session import SessionDep
 from app.listings.schemas import ListingOut
+from app.listings.views import listing_view
 from app.offers import service
 from app.offers.models import OfferStatus
 from app.offers.schemas import OfferCreate, OfferList, OfferOut
+from app.offers.views import offer_list, offer_view
 
 router = APIRouter(tags=["offers"], responses=error_responses(401, 422))
 
@@ -30,7 +33,7 @@ async def make_offer(
     offer = await service.make_offer(
         session, listing_id=listing_id, company_id=identity.company.id, data=data, today=today
     )
-    return OfferOut.from_model(offer)
+    return await offer_view(session, offer)
 
 
 @router.post("/offers/{offer_id}/withdraw", responses=error_responses(403, 404, 409))
@@ -38,7 +41,7 @@ async def withdraw_offer(
     offer_id: uuid.UUID, identity: CurrentIdentityDep, session: SessionDep
 ) -> OfferOut:
     offer = await service.withdraw_offer(session, offer_id=offer_id, company_id=identity.company.id)
-    return OfferOut.from_model(offer)
+    return await offer_view(session, offer)
 
 
 @router.post("/offers/{offer_id}/decline", responses=error_responses(403, 404, 409))
@@ -46,7 +49,7 @@ async def decline_offer(
     offer_id: uuid.UUID, identity: CurrentIdentityDep, session: SessionDep
 ) -> OfferOut:
     offer = await service.decline_offer(session, offer_id=offer_id, company_id=identity.company.id)
-    return OfferOut.from_model(offer)
+    return await offer_view(session, offer)
 
 
 @router.get("/listings/{listing_id}/offers", responses=error_responses(404))
@@ -60,7 +63,7 @@ async def list_listing_offers(
     offers = await service.list_listing_offers(
         session, listing_id=listing_id, company_id=identity.company.id, status=status
     )
-    return OfferList.from_models(offers)
+    return await offer_list(session, offers)
 
 
 @router.get("/offers")
@@ -71,7 +74,7 @@ async def list_my_offers(
     offers = await service.list_company_offers(
         session, company_id=identity.company.id, status=status
     )
-    return OfferList.from_models(offers)
+    return await offer_list(session, offers)
 
 
 @router.get("/offers/{offer_id}", responses=error_responses(404))
@@ -79,7 +82,7 @@ async def read_offer(
     offer_id: uuid.UUID, identity: CurrentIdentityDep, session: SessionDep
 ) -> OfferOut:
     offer = await service.get_offer(session, offer_id=offer_id, company_id=identity.company.id)
-    return OfferOut.from_model(offer)
+    return await offer_view(session, offer)
 
 
 @router.post(
@@ -94,7 +97,7 @@ async def accept_offer(
     booking = await service.accept_offer(
         session, offer_id=offer_id, company_id=identity.company.id, today=today
     )
-    return BookingOut.from_model(booking)
+    return await booking_view(session, booking)
 
 
 @router.post(
@@ -107,4 +110,4 @@ async def cancel_listing(
     listing = await service.cancel_listing(
         session, listing_id=listing_id, company_id=identity.company.id
     )
-    return ListingOut.from_model(listing)
+    return await listing_view(session, listing)

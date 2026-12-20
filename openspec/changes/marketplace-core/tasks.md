@@ -59,9 +59,9 @@
 
 ## 7. Frontend workaround removers
 
-- [ ] 7.1 Embedded company summary `{id, name, country}` on listings (read, search, own listings), offers (`offerer_company`) and bookings (`owner_company`, `booker_company`), loaded without per-row queries (design decision 14); verify tests for each response and a query-count test that a 20-row page issues a fixed number of queries
-- [ ] 7.2 Own-listings endpoint (`GET /api/v1/listings/mine`) with every status including expired `OPEN`, multi-status filter and cursor pagination; verify tests for all statuses, the filter, other companies excluded, and stable pages over duplicate `created_at`
-- [ ] 7.3 `booking_id` on offers that are `ACCEPTED`, absent otherwise; verify tests after accept and after the booking is cancelled (still the same booking id)
+- [x] 7.1 Embedded company summary `{id, name, country}` on listings (read, search, own listings), offers (`offerer_company`) and bookings (`owner_company`, `booker_company`), loaded without per-row queries (design decision 14); verify tests for each response and a query-count test that a 20-row page issues a fixed number of queries
+- [x] 7.2 Own-listings endpoint (`GET /api/v1/listings/mine`) with every status including expired `OPEN`, multi-status filter and cursor pagination; verify tests for all statuses, the filter, other companies excluded, and stable pages over duplicate `created_at`
+- [x] 7.3 `booking_id` on offers that are `ACCEPTED`, absent otherwise; verify tests after accept and after the booking is cancelled (still the same booking id)
 
 ## 8. Sessions and performance
 

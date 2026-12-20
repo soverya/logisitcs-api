@@ -14,7 +14,9 @@ from app.listings.schemas import (
     ListingPage,
     ListingSearchParams,
     ListingUpdate,
+    OwnListingsParams,
 )
+from app.listings.views import listing_view, listing_views
 
 router = APIRouter(prefix="/listings", tags=["listings"], responses=error_responses(401, 422))
 
@@ -29,7 +31,7 @@ async def create_listing(
     listing = await service.create_listing(
         session, company_id=identity.company.id, data=data, today=today
     )
-    return ListingOut.from_model(listing)
+    return await listing_view(session, listing)
 
 
 @router.get("")
@@ -40,9 +42,19 @@ async def search_listings(
     today: TodayDep,
 ) -> ListingPage:
     listings, next_cursor = await service.search_listings(session, today=today, params=params)
-    return ListingPage(
-        items=[ListingOut.from_model(listing) for listing in listings], next_cursor=next_cursor
+    return ListingPage(items=await listing_views(session, listings), next_cursor=next_cursor)
+
+
+@router.get("/mine")
+async def list_own_listings(
+    params: Annotated[OwnListingsParams, Query()], identity: CurrentIdentityDep, session: SessionDep
+) -> ListingPage:
+    """Your company's listings in every status, newest first. Declared before
+    `/{listing_id}` so `mine` is not read as a listing id."""
+    listings, next_cursor = await service.list_own_listings(
+        session, company_id=identity.company.id, params=params
     )
+    return ListingPage(items=await listing_views(session, listings), next_cursor=next_cursor)
 
 
 @router.get("/{listing_id}", responses=error_responses(404))
@@ -52,7 +64,7 @@ async def read_listing(
     listing = await service.get_listing(
         session, listing_id=listing_id, company_id=identity.company.id
     )
-    return ListingOut.from_model(listing)
+    return await listing_view(session, listing)
 
 
 @router.patch("/{listing_id}", responses=error_responses(404, 409))
@@ -66,4 +78,4 @@ async def edit_listing(
     listing = await service.update_listing(
         session, listing_id=listing_id, company_id=identity.company.id, data=data, today=today
     )
-    return ListingOut.from_model(listing)
+    return await listing_view(session, listing)

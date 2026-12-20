@@ -6,6 +6,7 @@ from app.accounts.dependencies import CurrentIdentityDep
 from app.bookings import service
 from app.bookings.models import BookingStatus
 from app.bookings.schemas import BookingList, BookingOut
+from app.bookings.views import booking_view, booking_views
 from app.core.errors import error_responses
 from app.core.session import SessionDep
 
@@ -20,7 +21,7 @@ async def list_my_bookings(
     bookings = await service.list_company_bookings(
         session, company_id=identity.company.id, status=status
     )
-    return BookingList(items=[BookingOut.from_model(booking) for booking in bookings])
+    return BookingList(items=await booking_views(session, bookings))
 
 
 @router.post("/{booking_id}/cancel", responses=error_responses(404, 409))
@@ -31,7 +32,7 @@ async def cancel_booking(
     booking = await service.cancel_booking(
         session, booking_id=booking_id, company_id=identity.company.id
     )
-    return BookingOut.from_model(booking)
+    return await booking_view(session, booking)
 
 
 @router.post("/{booking_id}/complete", responses=error_responses(403, 404, 409))
@@ -42,4 +43,4 @@ async def complete_booking(
     booking = await service.complete_booking(
         session, booking_id=booking_id, company_id=identity.company.id
     )
-    return BookingOut.from_model(booking)
+    return await booking_view(session, booking)
