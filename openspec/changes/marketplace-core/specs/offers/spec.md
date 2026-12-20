@@ -143,3 +143,39 @@ The system SHALL reject a listing's `PENDING` offers when its owner cancels it, 
 #### Scenario: Booking cancelled
 - **WHEN** a booking is cancelled and its listing returns to `OPEN`
 - **THEN** offers that were `REJECTED` stay `REJECTED`, and companies can make new offers on the listing
+
+### Requirement: Offer shows its listing and company
+The system SHALL include in every offer it returns a summary of its listing (id, kind, origin, destination, load type, pickup window and status) and the offering company's id, name and country.
+
+#### Scenario: Summaries on an offer
+- **WHEN** company B lists its offers
+- **THEN** each offer includes its listing's route and pickup window and company B's name, without a separate request per offer
+
+### Requirement: Accepted offer links its booking
+The system SHALL include the id of the booking an offer formed once the offer is `ACCEPTED`, and no booking id for offers in any other status.
+
+#### Scenario: Booking id after acceptance
+- **WHEN** company B reads its offer after the owner accepted it
+- **THEN** the offer has status `ACCEPTED` and the id of the booking it formed
+
+#### Scenario: Pending offer
+- **WHEN** an offer is `PENDING`
+- **THEN** it has no booking id
+
+### Requirement: Paginated offer lists
+The system SHALL paginate the owner's list of offers on a listing and a company's list of its own offers with a cursor, newest first, default 20 and maximum 100 per page.
+
+#### Scenario: Stable pages
+- **WHEN** a company pages through its offers
+- **THEN** no offer appears on two pages or is skipped between them
+
+#### Scenario: Page size cap
+- **WHEN** a page size above 100 is requested
+- **THEN** the system rejects the request with a validation error
+
+### Requirement: Offers changed since
+The system SHALL filter offer lists to offers changed after a given time, and every offer list response SHALL include the server's current time for the next request.
+
+#### Scenario: Only changed offers
+- **WHEN** company B lists its offers with the server time from its previous response, and since then one offer was accepted
+- **THEN** only that offer is returned

@@ -49,3 +49,35 @@ The system SHALL let a user list bookings where their company is the booker or t
 #### Scenario: Both sides see the booking
 - **WHEN** a booking exists between company A (owner) and company B (booker)
 - **THEN** users of A and users of B each see it, and users of other companies do not
+
+### Requirement: Read a booking
+The system SHALL let either company party to a booking read it by id, and SHALL respond as not found to anyone else.
+
+#### Scenario: Party reads booking
+- **WHEN** a user of the owning company or of the booking company reads the booking
+- **THEN** the system returns it
+
+#### Scenario: Third party
+- **WHEN** a user of any other company reads the booking
+- **THEN** the system responds as not found
+
+### Requirement: Booking shows its listing and companies
+The system SHALL include in every booking it returns a summary of its listing (id, kind, origin, destination, load type, pickup window and status) and the id, name and country of the owning company and of the booking company.
+
+#### Scenario: Summaries on a booking
+- **WHEN** a user lists their company's bookings
+- **THEN** each booking includes its route and both companies' names, without a separate request per booking
+
+### Requirement: Paginated booking list
+The system SHALL paginate a company's list of bookings with a cursor, newest first, default 20 and maximum 100 per page.
+
+#### Scenario: Stable pages
+- **WHEN** a company pages through its bookings
+- **THEN** no booking appears on two pages or is skipped between them
+
+### Requirement: Bookings changed since
+The system SHALL filter the booking list to bookings changed after a given time, and every booking list response SHALL include the server's current time for the next request.
+
+#### Scenario: Only changed bookings
+- **WHEN** a company lists bookings with the server time from its previous response, and since then one booking was completed
+- **THEN** only that booking is returned

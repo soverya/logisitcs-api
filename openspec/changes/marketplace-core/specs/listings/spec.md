@@ -95,3 +95,25 @@ The system SHALL allow only these status transitions: `OPEN → BOOKED` (offer a
 #### Scenario: Illegal transition
 - **WHEN** an action would move a listing along any other transition, such as `COMPLETED → OPEN`
 - **THEN** the system rejects it with a conflict error and leaves the listing unchanged
+
+### Requirement: Listing shows its company
+The system SHALL include the owning company's id, name and country in every listing it returns, including search results.
+
+#### Scenario: Company on a listing
+- **WHEN** a user reads or searches listings
+- **THEN** each listing includes its company's id, name and country
+
+### Requirement: Own listings in any status
+The system SHALL let a user list their company's listings in every status, optionally filtered by one or more statuses, newest first, with cursor pagination (default 20, maximum 100).
+
+#### Scenario: All statuses
+- **WHEN** company A has `OPEN`, `BOOKED`, `COMPLETED` and `CANCELLED` listings, and an `OPEN` listing whose pickup window has passed
+- **THEN** listing its own listings returns all five, and no listings of other companies
+
+#### Scenario: Status filter
+- **WHEN** company A lists its own listings filtered by `BOOKED`
+- **THEN** only its `BOOKED` listings are returned
+
+#### Scenario: Stable pages
+- **WHEN** company A pages through its listings
+- **THEN** no listing appears on two pages or is skipped between them

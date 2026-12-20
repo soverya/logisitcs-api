@@ -22,11 +22,19 @@ The system SHALL return only listings that are `OPEN` and whose last pickup date
 - **THEN** it is returned
 
 ### Requirement: Route filters
-The system SHALL filter by origin and destination country, and by origin and destination city, case-insensitively.
+The system SHALL filter by origin and destination country, and by origin and destination city, case-insensitively. Each country filter SHALL accept a comma-separated list of country codes and match any of them.
 
 #### Scenario: Route match
 - **WHEN** a user filters origin city `warsaw` and destination country `LV`
 - **THEN** only listings from Warsaw to Latvia are returned
+
+#### Scenario: Several countries
+- **WHEN** a user filters origin country `PL,LT` and destination country `DE`
+- **THEN** only listings from Poland or Lithuania to Germany are returned
+
+#### Scenario: Invalid country in a list
+- **WHEN** one value in a country list is not a two-letter country code
+- **THEN** the system rejects the request with a validation error
 
 ### Requirement: Attribute filters
 The system SHALL filter by kind, load type, maximum asking price in euro cents, minimum and maximum weight in kg, and a date range overlapping the pickup window (inclusive dates).
@@ -69,3 +77,14 @@ The system SHALL sort results by pickup start (default), asking price, or creati
 #### Scenario: Page size cap
 - **WHEN** a user requests a page size above the maximum of 100
 - **THEN** the system rejects the request with a validation error
+
+### Requirement: Country table
+The system SHALL return, for every country with at least one bookable listing, counts of `CARGO` and `CAPACITY` listings leaving it and arriving in it. Only listings that search would return are counted.
+
+#### Scenario: Counts per country
+- **WHEN** there are 2 bookable `CARGO` listings from PL to DE and 1 bookable `CAPACITY` listing from DE to PL
+- **THEN** PL shows cargo from 2, cargo to 0, capacity from 0, capacity to 1, and DE shows cargo from 0, cargo to 2, capacity from 1, capacity to 0
+
+#### Scenario: Non-bookable listings not counted
+- **WHEN** a listing is `BOOKED`, `CANCELLED`, `COMPLETED`, or past its last pickup date
+- **THEN** it is not counted in the table
