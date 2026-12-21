@@ -1,4 +1,6 @@
 import asyncio
+import hashlib
+import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -74,3 +76,14 @@ def decode_access_token(token: str, *, secret: str) -> TokenClaims:
         return TokenClaims(user_id=uuid.UUID(claims["sub"]), company_id=uuid.UUID(claims["cid"]))
     except (ValueError, TypeError, AttributeError) as exc:
         raise jwt.InvalidTokenError("Malformed identity claims") from exc
+
+
+def new_refresh_token() -> str:
+    """A random refresh token for the cookie: 256 bits, URL-safe."""
+    return secrets.token_urlsafe(32)
+
+
+def hash_refresh_token(token: str) -> str:
+    """What the database stores. The token is random, not a password, so a fast hash is
+    enough: nobody can guess a 256-bit value from its SHA-256."""
+    return hashlib.sha256(token.encode()).hexdigest()

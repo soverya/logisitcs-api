@@ -1,6 +1,7 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Response, status
 
 from app.accounts import service
+from app.accounts.cookies import set_refresh_cookie
 from app.accounts.dependencies import CurrentIdentityDep
 from app.accounts.schemas import (
     CompanyOut,
@@ -36,5 +37,10 @@ async def register(data: RegisterRequest, session: SessionDep) -> RegisterRespon
 
 
 @router.post("/token", responses=error_responses(401, 422))
-async def sign_in(data: LoginRequest, session: SessionDep, settings: SettingsDep) -> TokenResponse:
-    return await service.sign_in(session, settings, data)
+async def sign_in(
+    data: LoginRequest, response: Response, session: SessionDep, settings: SettingsDep
+) -> TokenResponse:
+    """Returns an access token, and sets the refresh token in an httpOnly cookie."""
+    tokens = await service.sign_in(session, settings, data)
+    set_refresh_cookie(response, tokens.refresh_token, max_age=tokens.refresh_max_age)
+    return tokens.access

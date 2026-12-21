@@ -65,7 +65,7 @@
 
 ## 8. Sessions and performance
 
-- [ ] 8.1 Migration and model for `refresh_token` (hashed token, user, expiry, revoked_at); sign-in sets the `httpOnly`, `Secure` cookie; verify the migration applies and a sign-in test sees the cookie attributes and a stored hash, never the raw token
+- [x] 8.1 Migration and model for `refresh_token` (hashed token, user, expiry, revoked_at); sign-in sets the `httpOnly`, `Secure` cookie; verify the migration applies and a sign-in test sees the cookie attributes and a stored hash, never the raw token
 - [ ] 8.2 Refresh endpoint with rotation and reuse detection; verify tests for valid, expired, revoked, missing, and reuse of a replaced token revoking all the user's tokens
 - [ ] 8.3 Sign-out endpoint revoking the token and clearing the cookie; verify tests with and without a cookie and that the token no longer refreshes
 - [ ] 8.4 Embedded listing summary on offers and bookings (design decision 14); verify tests for both and the query-count test from 7.1

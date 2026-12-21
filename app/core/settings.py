@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     database_url: str
     jwt_secret: SecretStr
     access_token_minutes: int = 30
+    refresh_token_days: int = 30
 
     @field_validator("database_url")
     @classmethod
